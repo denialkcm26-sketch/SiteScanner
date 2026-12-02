@@ -33,6 +33,21 @@ Building Windows on a Mac usually works out of the box. If electron-builder asks
 - **Mac:** the app has a basic (ad-hoc) signature but no Apple Developer ID. The first time, open it, then go to System Settings → Privacy & Security and press **Open Anyway**. If macOS says the app "is damaged", run `xattr -cr /Applications/SiteScanner.app` in Terminal and open it again. To sign and notarise properly, set `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`, remove `"identity": "-"` from package.json and run `npm run dist` ([electron-builder docs](https://www.electron.build/code-signing)).
 - **Windows:** SmartScreen shows "Windows protected your PC" → More info → Run anyway.
 
+### Releases and in-app updates
+
+Push a version tag to publish a release:
+
+```bash
+npm version 1.2.0          # updates package.json and makes the tag v1.2.0
+git push origin main --tags
+```
+
+The **Build installers** workflow builds both installers and publishes them as a GitHub Release on this repository. The app checks that release when it starts (Settings → Updates → "Check for updates when the app opens") or when you press **Check now**. On **Download and install** it saves the right installer for the computer to Downloads, then:
+- **Windows** runs the new installer and closes the app;
+- **Mac** opens the new `.dmg`, and you drag SiteScanner into Applications to replace the old one. The Mac app isn't signed with an Apple Developer ID, so it can't replace itself silently.
+
+The updater only works while the repository is public, because it reads releases without a GitHub key.
+
 `npm test` runs the checks for scoring, exports, knowledge passages and local-file handling.
 
 ---
@@ -59,6 +74,13 @@ Your decisions are saved per site and carry over to the next scan of that site.
 - GitHub repos use their README.
 
 The text is cached in the app's data folder. For each review, only the passages that match the page's problems are sent, which keeps cost down.
+
+**Settings.** Besides the AI provider, scan defaults and browser sign-ins:
+- **General:** open SiteScanner when you log in, a system notification when a scan finishes, and whether the app opens on Home or your last scan;
+- **Appearance:** Light, Dark, or System (follows your Mac or Windows setting);
+- **Updates:** see above;
+- **Data and storage:** how much space scans, imported files, knowledge sources and reports use, plus Open folder, Delete scans older than 30 days, Clear imported files and Clear cached sources (your API keys and fix decisions are never touched);
+- **About:** version, links to this repository, release notes and reporting a problem.
 
 **Reports.** Export the open scan as:
 - **CSS**: your resolved fixes, with screen-size-specific ones wrapped in media queries;
@@ -144,7 +166,13 @@ src/main/knowledge.js    fetching sources, picking passages
 src/main/ai.js           Anthropic API, Bedrock, Vertex AI, Foundry, copy-to-Claude
 src/main/exporter.js     CSS, Markdown, HTML
 src/main/secrets.js      safeStorage
+src/main/updater.js      update checks and downloads from GitHub Releases
+src/main/storage.js      data usage and clearing
 src/renderer/            the screens (plain HTML/CSS/JS, no build step)
 ```
+
+## Open-source licences
+
+SiteScanner is built on [Electron](https://www.electronjs.org) (MIT, includes Chromium), and uses [pdf-parse](https://www.npmjs.com/package/pdf-parse) (MIT), [adm-zip](https://www.npmjs.com/package/adm-zip) (MIT), the [AWS SDK for JavaScript](https://github.com/aws/aws-sdk-js-v3) (Apache-2.0) and [google-auth-library](https://github.com/googleapis/google-auth-library-nodejs) (Apache-2.0). The settings icon is from [Feather Icons](https://feathericons.com) (MIT). The knowledge sources belong to their publishers. The app only caches their text on your computer.
 
 The regulation check and AI advice are a guide for your design and development team. They are not a legal accessibility audit.

@@ -12,7 +12,7 @@ const I = {
   review: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
   knowledge: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   reports: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
-  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="M5 12l5 5 9-10"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
@@ -83,7 +83,7 @@ const providerPill = () => {
   const p = S.settings.provider, m = S.settings.models[p];
   return `<button class="pill" data-act="nav" data-to="settings"><span class="dot" style="background:${p === 'copy' ? '#c76b00' : '#0a64f0'}"></span>${esc(S.info.providers[p].label)}${m ? ' · ' + esc(m) : ''}</button>`;
 };
-const noScan = what => `<section class="card empty"><p class="disp" style="font-size:22px;color:#111316;margin:0 0 8px">No scan open</p><p>Scan a site or open a recent scan on Home to see ${what}.</p><button class="btn" data-act="nav" data-to="home">Go to Home</button></section>`;
+const noScan = what => `<section class="card empty"><p class="disp" style="font-size:22px;color:var(--ink);margin:0 0 8px">No scan open</p><p>Scan a site or open a recent scan on Home to see ${what}.</p><button class="btn" data-act="nav" data-to="home">Go to Home</button></section>`;
 
 // ---------------- home ----------------
 function renderHome() {
@@ -154,7 +154,7 @@ function recentRow(x) {
     <span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#e5484d"></span>${sm ? sm.open : '–'} open</span>
     <span class="disp" style="font-size:22px;color:${sm && sm.overall < 70 ? '#c76b00' : '#0a64f0'}">${sm ? sm.overall : '–'}</span>
     <span class="mut" style="font-size:13px">${fmt(x.startedAt)}</span>
-    <span style="justify-self:end;color:#5f6670">${svg('right')}</span></button>`;
+    <span style="justify-self:end;color:var(--mut)">${svg('right')}</span></button>`;
 }
 
 async function startScan(opts) {
@@ -255,7 +255,7 @@ function issueCard(i, n) {
       <p>${esc((i.perDevice[S.device] && i.perDevice[S.device].detail) || i.detail)}</p>
       <span class="lbl">${esc(i.where || 'Page')}${i.text ? ' · “' + esc(i.text.slice(0, 50)) + '”' : ''}</span>
       ${sel ? `
-        ${i.aiFix ? `<div class="inner" style="background:#fff;padding:10px 12px;margin-top:10px"><span class="lbl" style="display:flex;gap:6px;align-items:center">${svg('review', 14)}AI fix · ${esc(i.aiFix.source || '')}</span><p style="margin:4px 0 0">${esc(i.aiFix.explanation || '')}</p>${i.aiFix.html_change ? `<p style="margin:4px 0 0"><b>Markup change:</b> ${esc(i.aiFix.html_change)}</p>` : ''}</div>` : ''}
+        ${i.aiFix ? `<div class="inner" style="background:var(--raised);padding:10px 12px;margin-top:10px"><span class="lbl" style="display:flex;gap:6px;align-items:center">${svg('review', 14)}AI fix · ${esc(i.aiFix.source || '')}</span><p style="margin:4px 0 0">${esc(i.aiFix.explanation || '')}</p>${i.aiFix.html_change ? `<p style="margin:4px 0 0"><b>Markup change:</b> ${esc(i.aiFix.html_change)}</p>` : ''}</div>` : ''}
         ${i.fix === 'attr' && !css ? `<p class="lbl" style="margin-top:10px">This needs a change in the page's markup (${esc(i.attr)}), so there is no CSS to preview. Ask the AI for the exact change.</p>` : `
         <label class="lbl" for="css-${i.key}" style="margin-top:10px">Fix (CSS, you can edit it)</label>
         <textarea class="field" id="css-${i.key}" rows="3" data-stop="1">${esc(asRule(i.sel, css))}</textarea>`}
@@ -405,7 +405,7 @@ function renderReview() {
      ${copyMode ? '' : `<button class="btn" data-act="runReview" ${S.reviewBusy ? 'disabled' : ''}>${S.reviewBusy ? '<span class="spin" style="border-color:rgba(255,255,255,.4);border-top-color:#fff"></span>Reviewing…' : svg('refresh', 18) + (review ? 'Run again' : 'Run review')}</button>`}`) +
     (S.reviewErr ? `<div class="err">${esc(S.reviewErr)}</div>` : '') +
     (ready ? '' : `<div class="err" style="background:#fff3e0;color:#6b3b00">No knowledge sources are cached yet, so advice can't cite them. <a href="#" data-act="nav" data-to="knowledge">Open Knowledge sources</a>.</div>`) +
-    (review ? reviewBody(review) : `<section class="card empty"><p class="disp" style="font-size:22px;color:#111316;margin:0 0 8px">${S.reviewBusy ? 'Claude is reviewing the page…' : 'No review yet'}</p><p>${copyMode ? 'You chose “Copy report to Claude”. Press Copy, then paste the text into a Claude chat and drag in the screenshots from the folder that opens.' : 'The review sends the desktop and phone screenshots, the scan findings, the page outline and the relevant passages from your knowledge sources.'}</p></section>`);
+    (review ? reviewBody(review) : `<section class="card empty"><p class="disp" style="font-size:22px;color:var(--ink);margin:0 0 8px">${S.reviewBusy ? 'Claude is reviewing the page…' : 'No review yet'}</p><p>${copyMode ? 'You chose “Copy report to Claude”. Press Copy, then paste the text into a Claude chat and drag in the screenshots from the folder that opens.' : 'The review sends the desktop and phone screenshots, the scan findings, the page outline and the relevant passages from your knowledge sources.'}</p></section>`);
   $('#rvpage').addEventListener('change', e => { S.reviewPage = e.target.value; });
 }
 function reviewBody(r) {
@@ -416,7 +416,7 @@ function reviewBody(r) {
   const dash = Math.round(453 * Math.max(0, Math.min(100, r.overall_score)) / 100);
   return `<div class="row">
     <section class="card" style="flex:1 1 380px;display:flex;gap:28px;align-items:center;flex-wrap:wrap">
-      <div class="ring"><svg width="170" height="170" viewBox="0 0 170 170" aria-hidden="true"><circle cx="85" cy="85" r="72" fill="none" stroke="rgba(17,19,22,.08)" stroke-width="12"/><circle cx="85" cy="85" r="72" fill="none" stroke="#0a64f0" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash} 453" transform="rotate(-90 85 85)"/></svg><div><span class="disp" style="font-size:52px;line-height:1">${r.overall_score}</span><span class="lbl">UX score</span></div></div>
+      <div class="ring"><svg width="170" height="170" viewBox="0 0 170 170" aria-hidden="true"><circle cx="85" cy="85" r="72" fill="none" stroke="var(--track)" stroke-width="12"/><circle cx="85" cy="85" r="72" fill="none" stroke="#0a64f0" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash} 453" transform="rotate(-90 85 85)"/></svg><div><span class="disp" style="font-size:52px;line-height:1">${r.overall_score}</span><span class="lbl">UX score</span></div></div>
       <div style="flex:1 1 220px;min-width:0"><h2 class="disp" style="margin:0 0 10px;font-size:22px">${esc(r.headline)}</h2><p class="mut" style="margin:0">${esc(r.summary)}</p><p class="lbl" style="margin:10px 0 0">${esc(r.page)} · ${esc(r.model || '')} · ${fmt(r.createdAt)}${r.usage ? ` · ${(r.usage.input_tokens || 0).toLocaleString()} in / ${(r.usage.output_tokens || 0).toLocaleString()} out tokens` : ''}</p></div>
     </section>
     <section class="card" style="flex:1 1 360px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-content:center">
@@ -480,7 +480,7 @@ function renderKnowledge() {
     </section>
     <aside class="card" style="flex:1 1 320px;display:flex;flex-direction:column;gap:16px">
       <h2 class="disp" style="margin:0;font-size:20px">How sources are used</h2>
-      <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;line-height:1.55;color:#2a2e35">
+      <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;line-height:1.55;color:var(--ink2)">
         <li>The app downloads each link once and keeps the readable text: web pages without menus and footers, PDFs page by page, GitHub repos by their README.</li>
         <li>The text is cached on this computer and refreshed only when you ask.</li>
         <li>For each review, the passages that match the page's problems are sent with the screenshots and findings.</li>
@@ -514,8 +514,9 @@ function renderSettings() {
   const model = p => `<div><label class="lbl" for="m-${p}">Model${p === 'foundry' ? ' (deployment name)' : ''}</label><input class="field" id="m-${p}" list="ml-${p}" data-model="${p}" value="${esc(s.models[p] || '')}" spellcheck="false"><datalist id="ml-${p}">${P[p].models.map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>`;
   const use = p => s.provider === p ? '<span class="tag" style="background:#0a64f0;color:#fff">In use</span>' : `<button class="pill sm" data-act="useProvider" data-p="${p}">Use this</button>`;
   const card = (p, sub, body) => `<article class="inner prov ${s.provider === p ? 'on' : ''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h3 style="margin:0;font-size:16px">${esc(P[p].label)}</h3><p class="mut" style="margin:4px 0 0;font-size:13px">${sub}</p></div>${use(p)}</div>${body}</article>`;
-  view.innerHTML = header('Settings', 'AI providers, scan defaults and browser sign-ins.', '') + `
-  <section class="card">
+  view.innerHTML = header('Settings', 'AI providers, scanning, appearance, updates and your data.', '') + `
+  <nav class="setnav" aria-label="Settings sections">${[['ai', 'AI provider'], ['scan', 'Scanning'], ['general', 'General'], ['appearance', 'Appearance'], ['updates', 'Updates'], ['data', 'Data and storage'], ['about', 'About']].map(([i, n]) => `<button class="pill" data-act="jump" data-to="set-${i}">${n}</button>`).join('')}</nav>
+  <section class="card" id="set-ai">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;margin-bottom:18px"><h2 class="h">AI provider</h2>
       <span class="lbl" style="display:flex;gap:8px;align-items:center">${svg('lock', 16)}${S.info.secureStorage ? 'Keys are encrypted on this computer with the system keychain.' : 'Secure storage is not available on this computer, so keys cannot be saved.'}</span></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
@@ -531,7 +532,7 @@ function renderSettings() {
     </div>
   </section>
   <div class="row">
-    <section class="card" style="flex:1 1 420px;display:flex;flex-direction:column;gap:18px">
+    <section class="card" id="set-scan" style="flex:1 1 420px;display:flex;flex-direction:column;gap:18px">
       <h2 class="h">Scan defaults</h2>
       <div><span class="lbl">Screen sizes</span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${Object.entries(S.info.devices).map(([k, d]) => `<button class="pill ${s.devices.includes(k) ? 'on' : ''}" data-act="toggleDevice" data-dev="${k}" aria-pressed="${s.devices.includes(k)}">${svg(k, 16)}${esc(d.label)} ${d.width}</button>`).join('')}</div></div>
       <div><label class="lbl" for="crawl">Pages to crawl on the same site</label><input id="crawl" class="field" type="number" min="1" max="500" value="${s.crawlLimit}" style="width:120px"></div>
@@ -544,7 +545,9 @@ function renderSettings() {
       <form id="signform" style="display:flex;gap:8px;flex-wrap:wrap"><label class="sr" for="signurl">Site to sign in to</label><input id="signurl" class="field" placeholder="https://staging.example.com/login" style="flex:1 1 220px"><button class="btn" type="submit">${svg('lock', 18)}Sign in to a site</button></form>
       ${s.signins.length ? `<button class="ghost danger" data-act="clearSessions" style="align-self:flex-start">${svg('trash', 18)}Clear saved sign-ins</button>` : ''}
     </section>
-  </div>`;
+  </div>
+  ${settingsMore()}`;
+  if (!window.__skipExtras) loadSettingsExtras();
   $$('[data-setting]').forEach(inp => inp.addEventListener('change', () => { const [grp, key] = inp.dataset.setting.split('.'); saveSettings({ [grp]: { ...S.settings[grp], [key]: inp.value.trim() } }); }));
   $$('[data-model]').forEach(inp => inp.addEventListener('change', () => saveSettings({ models: { ...S.settings.models, [inp.dataset.model]: inp.value.trim() } })));
   $('#crawl').addEventListener('change', e => saveSettings({ crawlLimit: +e.target.value }));
@@ -554,6 +557,89 @@ function renderSettings() {
     await guard(async () => { toast('Sign in in the new window, then close it.'); const list = await window.ds.session.signIn(u); S.settings.signins = list; renderSettings(); });
   });
 }
+
+// General, Appearance, Updates, Data and storage, About
+const switchRow = (key, label, sub) => `<div class="setrow"><span><span style="display:block;font-weight:500">${label}</span>${sub ? `<span class="lbl">${sub}</span>` : ''}</span><button class="switch" role="switch" aria-checked="${!!S.settings[key]}" aria-label="${label}" data-act="toggleSetting" data-key="${key}"></button></div>`;
+const fmtBytes = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' B';
+function themeTile(key, name, bg, card, ink) {
+  const on = S.settings.theme === key;
+  return `<button class="theme-tile ${on ? 'on' : ''}" aria-pressed="${on}" data-act="theme" data-v="${key}">
+    <span class="pv" style="background:${bg}"><span style="width:14px;display:flex;flex-direction:column;gap:5px"><i style="height:14px;border-radius:50%;background:${card}"></i><i style="height:14px;border-radius:50%;background:${ink}"></i><i style="height:14px;border-radius:50%;background:${card}"></i></span>
+    <span style="flex:1;border-radius:10px;background:${card};padding:8px;display:flex;flex-direction:column;gap:5px"><i style="height:6px;width:60%;background:${ink}"></i><i style="height:5px;width:85%;background:${ink};opacity:.35"></i><i style="height:5px;width:70%;background:${ink};opacity:.35"></i></span></span>
+    <span style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:500">${on ? '<span class="dot" style="background:#0a64f0"></span>' : ''}${name}</span></button>`;
+}
+function updateBox() {
+  const u = S.update || {}, r = u.latest;
+  if (u.error) return `<div class="err">${esc(u.error)}</div>`;
+  if (!r) return `<p class="mut" style="margin:0">${u.busy ? 'Checking…' : 'Not checked yet.'}</p>`;
+  if (!r.available) return `<div class="inner" style="padding:14px 16px;display:flex;align-items:center;gap:10px">${svg('check', 18)}<span><b>You're up to date.</b> <span class="lbl">Version ${esc(r.current)} is the latest release.</span></span></div>`;
+  const pct = u.progress && u.progress.pct != null ? u.progress.pct : null;
+  return `<div class="inner upd">
+    <div style="display:flex;align-items:center;gap:14px">${document.querySelector('.brand') ? document.querySelector('.brand').innerHTML.replace('width="46" height="46"', 'width="44" height="44"').replace(/id="([a-zA-Z]+)SB"/g, 'id="$1UP"').replace(/#([a-zA-Z]+)SB\)/g, '#$1UP)') : ''}<span><b style="display:block;font-size:15px">Version ${esc(r.version)} is available</b><span class="lbl">${r.publishedAt ? 'Released ' + fmt(r.publishedAt) : ''}${r.asset ? ' · ' + fmtBytes(r.asset.size) : ''}</span></span></div>
+    ${r.notes ? `<div class="notes-md">${esc(r.notes)}</div>` : ''}
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      ${u.file ? `<button class="btn" style="height:44px" data-act="updInstall">${S.info.platform === 'darwin' ? 'Open the new version' : 'Install and restart'}</button>`
+        : `<button class="btn" style="height:44px" data-act="updDownload" ${u.downloading || !r.asset ? 'disabled' : ''}>${svg('down', 18)}${u.downloading ? 'Downloading…' : 'Download and install'}</button>`}
+      <button class="ghost" data-act="ext" data-url="${esc(r.url)}">Release notes</button>
+    </div>
+    ${u.downloading || u.file ? `<div style="height:6px;border-radius:6px;background:rgba(10,100,240,.15)"><div style="height:6px;width:${u.file ? 100 : pct || 2}%;border-radius:6px;background:#0a64f0;transition:width .2s"></div></div>` : ''}
+    ${u.file && S.info.platform === 'darwin' ? '<p class="lbl" style="margin:0">The new version opens in Finder. Drag SiteScanner into Applications, replace the old one, then open it.</p>' : ''}
+  </div>`;
+}
+function settingsMore() {
+  const s = S.settings, us = S.usage, ab = S.about;
+  const part = (k, label, color) => { const v = us ? us.parts[k] : 0; const max = us ? Math.max(1, ...Object.values(us.parts)) : 1;
+    return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${color}"></span>${label}</span><b>${us ? fmtBytes(v) : '…'}</b></div><div class="bar"><i style="width:${v / max * 100}%;background:${color}"></i></div></div>`; };
+  return `
+  <div class="row">
+    <section class="card" id="set-general" style="flex:1 1 420px">
+      <h2 class="h" style="margin-bottom:4px">General</h2>
+      ${switchRow('openAtLogin', 'Open SiteScanner when I log in')}
+      ${switchRow('notifyOnFinish', 'Notify me when a scan finishes', 'Shows a system notification when the app is in the background.')}
+      <div class="setrow"><span style="font-weight:500">When the app opens, show</span><div class="seg"><button class="pill ${s.startScreen !== 'last' ? 'on' : ''}" data-act="startScreen" data-v="home">Home</button><button class="pill ${s.startScreen === 'last' ? 'on' : ''}" data-act="startScreen" data-v="last">Last scan</button></div></div>
+    </section>
+    <section class="card" id="set-appearance" style="flex:1 1 420px;display:flex;flex-direction:column;gap:16px">
+      <h2 class="h">Appearance</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        ${themeTile('light', 'Light', 'linear-gradient(90deg,#b9d6ee,#eceff3)', '#ffffff', '#111316')}
+        ${themeTile('dark', 'Dark', 'linear-gradient(90deg,#16283a,#0d0f12)', '#1d2127', '#e8ebef')}
+        ${themeTile('system', 'System', 'linear-gradient(90deg,#b9d6ee 0%,#eceff3 50%,#16283a 50%,#0d0f12 100%)', '#c9ced6', '#111316')}
+      </div>
+      <p class="lbl" style="margin:0">System follows your ${S.info.platform === 'darwin' ? 'Mac' : 'Windows'} setting and switches with it.</p>
+    </section>
+  </div>
+  <div class="row">
+    <section class="card" id="set-updates" style="flex:1 1 420px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 class="h">Updates</h2><span class="tag">Version ${esc(S.info.version)}</span></div>
+      ${updateBox()}
+      ${switchRow('autoUpdate', 'Check for updates when the app opens')}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="lbl">${s.lastUpdateCheck ? 'Last checked ' + fmt(s.lastUpdateCheck) : 'Never checked'} · from GitHub Releases</span><button class="ghost" data-act="updCheck" ${S.update && S.update.busy ? 'disabled' : ''}>${svg('refresh', 18)}${S.update && S.update.busy ? 'Checking…' : 'Check now'}</button></div>
+    </section>
+    <section class="card" id="set-data" style="flex:1 1 420px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 class="h">Data and storage</h2><span class="tag">${us ? fmtBytes(us.total) + ' used' : '…'}</span></div>
+      <div class="inner" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px"><code style="font-size:12px;color:var(--ink2);word-break:break-all">${esc(us ? us.path : '')}</code><button class="pill sm" data-act="storageOpen">Open folder</button></div>
+      ${part('scans', 'Scans and screenshots', '#0a64f0')}${part('local', 'Imported web files', '#7c4dff')}${part('knowledge', 'Knowledge sources', '#0f9488')}${part('reports', 'Reports', '#c76b00')}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><button class="ghost" data-act="storageClear" data-what="oldScans">Delete scans older than 30 days</button><button class="ghost" data-act="storageClear" data-what="local">Clear imported files</button><button class="ghost" data-act="storageClear" data-what="knowledge">Clear cached sources</button></div>
+      <p class="lbl" style="margin:0">Everything stays on this computer. Your fix decisions and API keys are kept when you clear scans.</p>
+    </section>
+  </div>
+  <section class="card" id="set-about" style="display:flex;flex-wrap:wrap;align-items:center;gap:24px">
+    <span style="filter:drop-shadow(0 8px 16px rgba(20,30,50,.25))">${(document.querySelector('.brand') ? document.querySelector('.brand').innerHTML : '').replace('width="46" height="46"', 'width="72" height="72"').replace(/id="([a-zA-Z]+)SB"/g, 'id="$1AB"').replace(/#([a-zA-Z]+)SB\)/g, '#$1AB)')}</span>
+    <div style="flex:1 1 280px;min-width:0"><h2 class="disp" style="margin:0;font-size:24px">SiteScanner</h2><p class="mut" style="margin:4px 0 0">Version ${esc(S.info.version)} · Finds design mistakes and gives UX advice grounded in your standards.</p>
+      <p class="lbl" style="margin:6px 0 0">${ab ? `Electron ${esc(ab.electron)} · Chromium ${esc(ab.chrome)} · ${esc(ab.platform)} ${esc(ab.arch)}. ` : ''}AI by Claude. Knowledge sources belong to their publishers.</p></div>
+    ${ab && ab.repo ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" data-act="ext" data-url="${esc(ab.repo)}">GitHub repository</button><button class="ghost" data-act="ext" data-url="${esc(ab.repo)}/releases">Release notes</button><button class="ghost" data-act="ext" data-url="${esc(ab.repo)}/issues/new">Report a problem</button><button class="ghost" data-act="ext" data-url="${esc(ab.repo)}#open-source-licences">Open-source licences</button></div>` : ''}
+  </section>`;
+}
+async function loadSettingsExtras() {
+  try {
+    const [us, ab, st] = await Promise.all([window.ds.storage.usage(), S.about ? S.about : window.ds.about(), window.ds.update.state()]);
+    S.usage = us; S.about = ab;
+    if (st && st.latest && !(S.update && S.update.latest)) S.update = { ...(S.update || {}), latest: st.latest, file: st.downloaded };
+    if (S.screen === 'settings') { const y = view.scrollTop; renderSettingsOnly(); view.scrollTop = y; }
+  } catch (e) { /* the basic settings still work */ }
+}
+function renderSettingsOnly() { const y = view.scrollTop; window.__skipExtras = true; renderSettings(); window.__skipExtras = false; view.scrollTop = y; }
+
 async function saveSettings(patch) {
   await guard(async () => { S.settings = await window.ds.settings.save(patch); });
 }
@@ -624,6 +710,34 @@ const actions = {
   export: el => guard(async () => { const f = await window.ds.report.exportScan(S.current.site, S.current.id, el.dataset.f); S.reports = await window.ds.report.list(); renderReports(); toast('Exported ' + f.split(/[\\/]/).pop()); note('Exported ' + f.split(/[\\/]/).pop(), 'ok'); }, el),
   repOpen: el => window.ds.report.open(el.dataset.f),
   repReveal: el => window.ds.report.reveal(el.dataset.f),
+  jump: el => { const t = document.getElementById(el.dataset.to); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  toggleSetting: el => saveSettings({ [el.dataset.key]: !S.settings[el.dataset.key] }).then(renderSettingsOnly),
+  startScreen: el => saveSettings({ startScreen: el.dataset.v }).then(renderSettingsOnly),
+  theme: el => saveSettings({ theme: el.dataset.v }).then(renderSettingsOnly),
+  updCheck: async () => {
+    S.update = { ...(S.update || {}), busy: true, error: '' }; renderSettingsOnly();
+    try { const r = await window.ds.update.check(); S.update = { latest: r }; S.settings.lastUpdateCheck = r.checkedAt; if (!r.available) toast("You're up to date."); }
+    catch (e) { S.update = { error: e.message }; }
+    if (S.screen === 'settings') renderSettingsOnly();
+  },
+  updDownload: async () => {
+    S.update = { ...S.update, downloading: true, progress: null, error: '' }; renderSettingsOnly();
+    try { const f = await window.ds.update.download(); S.update = { ...S.update, downloading: false, file: f }; note('Update downloaded: ' + f.split(/[\\/]/).pop(), 'ok'); }
+    catch (e) { S.update = { ...S.update, downloading: false }; toast(e.message, true); }
+    if (S.screen === 'settings') renderSettingsOnly();
+  },
+  updInstall: el => guard(async () => { const r = await window.ds.update.install(); if (r.action === 'dmg') toast('Drag SiteScanner into Applications to replace the old version.'); }, el),
+  storageOpen: () => window.ds.storage.open(),
+  storageClear: el => guard(async () => {
+    const what = el.dataset.what;
+    const msg = { oldScans: 'Delete every scan older than 30 days, with its screenshots and AI review? This cannot be undone.', local: 'Delete all imported web files? Scans made from them keep their results and screenshots, but their live preview will stop working.', knowledge: 'Delete the cached text of all knowledge sources? They stay in your list and can be fetched again.' }[what];
+    if (!confirm(msg)) return;
+    const r = await window.ds.storage.clear(what);
+    S.usage = r.usage; toast(`Cleared ${r.removed} item${r.removed === 1 ? '' : 's'}.`);
+    if (what === 'oldScans') S.scans = await window.ds.scan.list();
+    if (what === 'knowledge') S.kb = await window.ds.kb.list();
+    renderSettingsOnly();
+  }, el),
   repSave: el => guard(async () => { const p = await window.ds.report.saveAs(el.dataset.f); if (p) toast('Saved.'); })
 };
 document.addEventListener('click', e => {
@@ -650,10 +764,20 @@ window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz
     const st = await window.ds.settings.get();
     S.settings = st.settings; S.secrets = st.secrets;
     [S.scans, S.kb, S.reports] = await Promise.all([window.ds.scan.list(), window.ds.kb.list(), window.ds.report.list()]);
-    go('home');
+    if (S.settings.startScreen === 'last' && S.scans[0]) await openScan(S.scans[0].site, S.scans[0].id).catch(() => go('home'));
+    else go('home');
     fetchAll(true); // first run: fetch the default knowledge sources in the background
   } catch (e) { view.innerHTML = `<div class="err">The app could not start: ${esc(e.message)}</div>`; }
 
+  window.ds.update.onStatus(r => {
+    S.update = { ...(S.update || {}), latest: r, busy: false };
+    if (r.available) { note(`SiteScanner ${r.version} is available. Open Settings → Updates to install it.`, 'info'); toast(`Version ${r.version} is available. See Settings → Updates.`); }
+    if (S.screen === 'settings') renderSettingsOnly();
+  });
+  window.ds.update.onProgress(p => {
+    S.update = { ...(S.update || {}), progress: p };
+    const bar = document.querySelector('.upd [style*="transition:width"]'); if (bar && p.pct != null) bar.style.width = p.pct + '%';
+  });
   window.ds.scan.onProgress(p => {
     if (!S.running || p.scanId !== S.running.id) return;
     S.log.push(p.msg);

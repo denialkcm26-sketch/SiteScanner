@@ -91,3 +91,15 @@ test('local files: html import, serving and no path escapes', () => {
   assert.strictEqual(local.resolve(r.entry.replace('index.html', '..%2F..%2Fsettings.json')), null);
   assert.strictEqual(local.resolve(r.entry.replace('index.html', 'missing.png')), null);
 });
+
+test('updates: version compare and picking the right installer', () => {
+  const { newer, pickAsset, repo } = require('../src/main/updater');
+  assert.ok(newer('v1.10.0', '1.9.3'));
+  assert.ok(!newer('1.1.0', '1.1.0'));
+  assert.ok(!newer('1.0.9', '1.1.0'));
+  const assets = [{ name: 'SiteScanner-1.2.0-arm64.dmg' }, { name: 'SiteScanner-1.2.0-x64.dmg' }, { name: 'SiteScanner-1.2.0-x64.exe' }, { name: 'SiteScanner-1.2.0-x64.exe.blockmap' }, { name: 'latest.yml' }];
+  assert.strictEqual(pickAsset(assets, 'darwin', 'arm64').name, 'SiteScanner-1.2.0-arm64.dmg');
+  assert.strictEqual(pickAsset(assets, 'darwin', 'x64').name, 'SiteScanner-1.2.0-x64.dmg');
+  assert.strictEqual(pickAsset(assets, 'win32', 'x64').name, 'SiteScanner-1.2.0-x64.exe');
+  assert.deepStrictEqual(repo(), { owner: 'denialkcm26-sketch', name: 'SiteScanner' });
+});

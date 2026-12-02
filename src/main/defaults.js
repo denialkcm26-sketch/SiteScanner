@@ -112,7 +112,16 @@ const DEFAULT_SETTINGS = {
   crawlLimit: 20,
   devices: ['desktop', 'ipad', 'phone'],
   fullPage: true,
-  signins: []
+  signins: [],
+  // General
+  openAtLogin: false,
+  notifyOnFinish: true,
+  startScreen: 'home', // 'home' or 'last'
+  // Appearance: 'light', 'dark' or 'system'
+  theme: 'light',
+  // Updates
+  autoUpdate: true,
+  lastUpdateCheck: null
 };
 
 module.exports = { DEVICES, DEVICE_MEDIA, KINDS, CATEGORIES, KIND_TERMS, DEFAULT_SOURCES, PROVIDERS, DEFAULT_SETTINGS };

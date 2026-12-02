@@ -55,5 +55,19 @@ contextBridge.exposeInMainWorld('ds', {
     // dropped files: their real path on disk
     pathFor: file => webUtils.getPathForFile(file)
   },
+  update: {
+    check: () => call('update:check'),
+    state: () => call('update:state'),
+    download: () => call('update:download'),
+    install: () => call('update:install'),
+    onStatus: fn => { const h = (_e, p) => fn(p); ipcRenderer.on('update:status', h); return () => ipcRenderer.removeListener('update:status', h); },
+    onProgress: fn => { const h = (_e, p) => fn(p); ipcRenderer.on('update:progress', h); return () => ipcRenderer.removeListener('update:progress', h); }
+  },
+  storage: {
+    usage: () => call('storage:usage'),
+    open: () => call('storage:open'),
+    clear: what => call('storage:clear', what)
+  },
+  about: () => call('about:info'),
   openExternal: url => call('open:external', url)
 });

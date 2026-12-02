@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, net, shell, dialog, webContents, nativeTheme, session } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, shell, dialog, webContents, nativeTheme, session, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -8,6 +8,8 @@ const knowledge = require('./knowledge');
 const ai = require('./ai');
 const exporter = require('./exporter');
 const local = require('./local');
+const updater = require('./updater');
+const storage = require('./storage');
 const { Scan, openSignIn, clearSessions, PARTITION } = require('./scanner');
 const { applyDecisions, score } = require('./issues');
 const { DEVICES, KINDS, CATEGORIES, PROVIDERS } = require('./defaults');
@@ -35,8 +37,8 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  nativeTheme.themeSource = 'light';
   store.init(app.getPath('userData'));
+  nativeTheme.themeSource = store.getSettings().theme || 'light';
   knowledge.list(); // seeds the default sources on first run
 
   protocol.handle('ds', req => {
@@ -54,6 +56,8 @@ app.whenReady().then(() => {
   protocol.handle('dslocal', serveLocal);
   session.fromPartition(PARTITION).protocol.handle('dslocal', serveLocal);
   createWindow();
+  // check for a new version a few seconds after start, if that's switched on
+  setTimeout(() => { if (store.getSettings().autoUpdate) checkForUpdate(false); }, 6000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
@@ -95,6 +99,11 @@ handle('scan:start', opts => {
       scan.summary = score(issues, scan.pages);
       store.saveScan(scan);
       win && win.webContents.send('scan:done', { site: scan.site, id: scan.id, status: scan.status });
+      if (store.getSettings().notifyOnFinish && Notification.isSupported() && !(win && win.isFocused())) {
+        const n = new Notification({ title: scan.status === 'cancelled' ? 'Scan stopped' : 'Scan finished', body: `${scan.label || new URL(scan.url).hostname}: score ${scan.summary.overall}, ${scan.summary.open} open mistakes.` });
+        n.on('click', () => { if (win) { win.show(); win.focus(); } });
+        n.show();
+      }
     })
     .catch(e => win && win.webContents.send('scan:progress', { scanId: s.id, site: s.site, msg: 'Scan failed: ' + (e.message || e), error: true, done: true, failed: true }))
     .finally(() => running.delete(s.id));
@@ -168,10 +177,14 @@ handle('kb:preview', id => knowledge.text(id).slice(0, 4000));
 // ---------- settings ----------
 handle('settings:get', () => ({ settings: store.getSettings(), secrets: secrets.describe() }));
 handle('settings:save', patch => {
-  const ok = ['provider', 'models', 'bedrock', 'vertex', 'foundry', 'crawlLimit', 'devices', 'fullPage'];
+  const ok = ['provider', 'models', 'bedrock', 'vertex', 'foundry', 'crawlLimit', 'devices', 'fullPage', 'openAtLogin', 'notifyOnFinish', 'startScreen', 'theme', 'autoUpdate'];
   const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => ok.includes(k)));
   if (clean.provider && !PROVIDERS[clean.provider]) delete clean.provider;
   if (clean.crawlLimit) clean.crawlLimit = Math.max(1, Math.min(500, parseInt(clean.crawlLimit, 10) || 20));
+  if ('theme' in clean) { if (!['light', 'dark', 'system'].includes(clean.theme)) delete clean.theme; else nativeTheme.themeSource = clean.theme; }
+  if ('startScreen' in clean && !['home', 'last'].includes(clean.startScreen)) delete clean.startScreen;
+  for (const k of ['openAtLogin', 'notifyOnFinish', 'autoUpdate', 'fullPage']) if (k in clean) clean[k] = !!clean[k];
+  if ('openAtLogin' in clean) app.setLoginItemSettings({ openAtLogin: clean.openAtLogin });
   return store.saveSettings(clean);
 });
 handle('secret:set', (name, value) => {
@@ -218,3 +231,35 @@ handle('report:saveAs', async f => {
   return r.filePath;
 });
 handle('open:external', url => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return true; });
+
+// ---------- updates ----------
+async function checkForUpdate(manual) {
+  try {
+    const r = await updater.check();
+    store.saveSettings({ lastUpdateCheck: r.checkedAt });
+    if (win && !win.isDestroyed() && (r.available || manual)) win.webContents.send('update:status', r);
+    return r;
+  } catch (e) {
+    if (manual) throw e;
+    return null; // quiet when the automatic check fails (offline, rate limit)
+  }
+}
+updater.events.on('progress', p => { if (win && !win.isDestroyed()) win.webContents.send('update:progress', p); });
+handle('update:check', () => checkForUpdate(true));
+handle('update:state', () => updater.state());
+handle('update:download', () => updater.download());
+handle('update:install', () => updater.install());
+
+// ---------- data and storage ----------
+handle('storage:usage', () => storage.usage());
+handle('storage:open', () => shell.openPath(store.root()));
+handle('storage:clear', async what => {
+  const r = storage.clear(what);
+  return { ...r, usage: storage.usage() };
+});
+
+// ---------- about ----------
+handle('about:info', () => ({
+  version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node,
+  platform: process.platform, arch: process.arch, dataPath: store.root(), repo: (() => { try { const r = updater.repo(); return `https://github.com/${r.owner}/${r.name}`; } catch (e) { return ''; } })()
+}));
