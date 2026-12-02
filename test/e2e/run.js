@@ -64,6 +64,17 @@ module.exports = async function run({ Scan, local, store, applyDecisions, score 
     check(b.result.pages.length === 2, `scanned both pages from the zip (got ${b.result.pages.length})`);
     check(b.kinds.includes('contrast') && b.kinds.includes('broken-link'), 'zip scan found contrast and the broken link');
 
+    // optional: real sites given by the person running the test (comma separated), reported but not pass/fail
+    for (const u of (process.env.SITESCANNER_E2E_SITES || '').split(',').map(x => x.trim()).filter(Boolean)) {
+      try {
+        const r = await scan({ url: u, limit: 1, devices: ['desktop', 'phone'] }, u);
+        const pg = r.result.pages[0];
+        console.log(`  REPORT ${u}: ${r.issues.length} issues, ${pg ? Object.keys(pg.shots).length : 0} screenshots, errors: ${JSON.stringify(r.result.errors).slice(0, 600)}`);
+        const byPage = {}; for (const i of r.issues) byPage[i.page] = (byPage[i.page] || 0) + 1;
+        console.log(`  REPORT ${u}: issues by page ${JSON.stringify(byPage)} · page paths ${JSON.stringify(r.result.pages.map(p => p.path))}`);
+      } catch (err) { console.log(`  REPORT ${u}: scan threw ${err.message}`); }
+    }
+
     // 3. a real site on the internet
     if (!process.env.SITESCANNER_E2E_OFFLINE) {
       const c = await scan({ url: 'https://example.com', limit: 1, devices: ['desktop', 'phone'] }, 'example.com');

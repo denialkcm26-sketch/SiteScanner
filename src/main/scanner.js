@@ -120,6 +120,7 @@ class Scan extends EventEmitter {
             page.sizes[dev] = r.size;
             if (dev === 'desktop' || !page.outline) page.outline = r.outline;
             findings.push(...r.findings.map(f => ({ ...f, device: dev })));
+            for (const m of r.engineErrors || []) scan.errors.push({ url, device: dev, error: 'A check failed: ' + m });
             if (dev === this.devices[0] || dev === 'desktop') {
               for (const l of r.links) {
                 if (l.visible) allLinks.push({ page: page.path, link: l });
@@ -198,6 +199,8 @@ class Scan extends EventEmitter {
     await js('window.scrollTo(0, 0)');
     await sleep(500);
     findings.push(...await js(`DSScan.statics(${JSON.stringify(dev)})`, 90000));
+    const engineErrors = await js('DSScan.errors()').catch(() => []);
+    if (engineErrors.length) this.log(`Some checks failed on ${url} (${dev}): ${engineErrors.slice(0, 3).join('; ')}`, { error: true });
     const links = await js('DSScan.links()');
     const outline = await js('DSScan.outline()');
     const title = await js('document.title');
@@ -211,7 +214,7 @@ class Scan extends EventEmitter {
       clip: { x: 0, y: 0, width: d.width, height, scale: 1 }
     });
     fs.writeFileSync(path.join(this.dir, 'shots', shotName), Buffer.from(shot.data, 'base64'));
-    return { status, finalUrl, title, outline, links, findings: dedupeAcrossSteps(findings), shot: 'shots/' + shotName, size: { width: d.width, height } };
+    return { status, finalUrl, title, outline, links, engineErrors, findings: dedupeAcrossSteps(findings), shot: 'shots/' + shotName, size: { width: d.width, height } };
   }
 
   // Same-site links: ask the server for each one (with your signed-in session) and flag the ones that fail.

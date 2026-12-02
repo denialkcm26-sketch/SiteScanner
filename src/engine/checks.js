@@ -11,6 +11,10 @@
   const TAPPABLE = 'a[href],button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],input[type="checkbox"],input[type="radio"],select,summary';
   const STATE_CLASS = /^(is-|has-|js-)|^(in|done|on|off|open|opened|closed|active|current|selected|show|shown|hidden|visible|rv|reveal|revealed|animated|aos-animate|loaded|focus|hover)$/;
   const W = () => innerWidth;
+  // Every check runs on its own: if one fails on an unusual page, the others still report.
+  let errors = [];
+  const safe = (name, fn) => { try { fn(); } catch (e) { if (errors.length < 30) errors.push(name + ': ' + String((e && e.message) || e).slice(0, 200)); } };
+  const each = (list, name, fn, max) => { let n = 0; for (const el of list) { if (max && ++n > max) break; safe(name, () => fn(el)); } };
   const H = () => innerHeight;
   const csCache = new WeakMap();
   const css = el => { let c = csCache.get(el); if (!c) { c = getComputedStyle(el); csCache.set(el, c); } return c; };
@@ -121,22 +125,24 @@
   function statics(device) {
     const out = [], vw = W();
     const sw = document.documentElement.scrollWidth;
-    const heroEl = hero(), heroP = heroParagraph(heroEl);
+    let heroEl = null, heroP = null;
+    safe('hero', () => { heroEl = hero(); heroP = heroParagraph(heroEl); });
 
     // 1. page wider than the screen: blame the widest leaf element
-    if (sw > vw + 1) {
+    if (sw > vw + 1) safe('overflow', () => {
       let worst = null, wr = vw;
       document.querySelectorAll('body *').forEach(e => { if (skip(e) || inScroller(e)) return; const r = e.getBoundingClientRect(); if (r.right > wr + 1 && r.width < sw + 50 && !e.querySelector('*:not(br):not(span):not(b):not(i):not(em):not(strong)')) { wr = r.right; worst = e; } });
       add(out, 'page-overflow', worst || document.body, { detail: `The page is ${sw}px wide on a ${vw}px screen, so it scrolls sideways.`, css: 'max-width:100% !important; overflow-wrap:anywhere !important;' });
-    }
+    });
 
-    document.querySelectorAll(TEXT).forEach(el => {
+    each(document.querySelectorAll(TEXT), 'text', el => {
       if (skip(el)) return;
       const cs = css(el); if (!shown(el, cs)) return;
       const r = el.getBoundingClientRect();
+      const outside = r.right > vw + 2 || r.left < -2;
       // 2. text past the screen edge (sideways scrollers and marquees are intended)
-      if (inScroller(el) || loopingAncestor(el)) { /* intended */ }
-      else if (r.right > vw + 2 || r.left < -2) add(out, 'off-screen', el, { detail: `Runs ${Math.round(Math.max(r.right - vw, -r.left))}px past the edge of the screen.`, css: 'max-width:100% !important; overflow-wrap:anywhere !important; white-space:normal !important;' });
+      if (outside && (inScroller(el) || loopingAncestor(el))) { /* intended */ }
+      else if (outside) add(out, 'off-screen', el, { detail: `Runs ${Math.round(Math.max(r.right - vw, -r.left))}px past the edge of the screen.`, css: 'max-width:100% !important; overflow-wrap:anywhere !important; white-space:normal !important;' });
       // 3. clipped by its own box (an ellipsis on purpose is fine)
       else if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 3 && /hidden|clip/.test(cs.overflowX) && cs.textOverflow !== 'ellipsis' && ownText(el)) add(out, 'clipped', el, { detail: 'Part of the text is cut off by its box.', css: 'overflow:visible !important; white-space:normal !important; height:auto !important;' });
       // 4. text hugging the screen edge on phone / iPad
@@ -152,32 +158,32 @@
           if (c < need - .05) add(out, 'contrast', el, { detail: `Contrast ${c.toFixed(1)}:1 is below the ${need}:1 needed for ${big ? 'large' : 'body'} text.`, ratio: +c.toFixed(2), css: `color:${fixColour(mix(fg, bg), bg, need + .2)} !important;` });
         }
       }
-    });
+    }, 8000);
 
     // 7. small tap targets on touch screens (links inside running text are exempt, as in WCAG 2.5.8)
-    if (device !== 'desktop') document.querySelectorAll(TAPPABLE).forEach(el => {
+    if (device !== 'desktop') each(document.querySelectorAll(TAPPABLE), 'tap targets', el => {
       if (skip(el)) return; const cs = css(el); if (!shown(el, cs)) return;
       if (el.matches('a') && el.closest('p,li,td,dd,blockquote') && cs.display === 'inline' && clean(el.closest('p,li,td,dd,blockquote').innerText).length > clean(el.innerText).length + 20) return;
       const r = el.getBoundingClientRect();
       if (r.height < 36 || r.width < 24) add(out, 'tap-target', el, { detail: `Only ${Math.round(r.width)}×${Math.round(r.height)}px; fingers need about 44×44px.`, css: 'min-height:44px !important; min-width:44px !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;' });
-    });
+    }, 3000);
 
     // 8. hero paragraph longer than 2 lines on desktop
-    if (vw >= 1200 && heroP) {
+    if (vw >= 1200 && heroP) safe('hero', () => {
       const cs = css(heroP);
       const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5, lines = Math.round(heroP.getBoundingClientRect().height / lh);
       if (lines > 2) add(out, 'hero-lines', heroP, { detail: `The hero paragraph runs to ${lines} lines; 2 at most reads at a glance.`, css: `max-width:none !important; font-size:${(parseFloat(cs.fontSize) * .92).toFixed(1)}px !important;` });
-    }
+    });
 
     // 9. long reading lines on desktop
-    if (vw >= 1200) document.querySelectorAll('p').forEach(p => {
+    if (vw >= 1200) each(document.querySelectorAll('p'), 'line length', p => {
       if (p === heroP || skip(p)) return; const cs = css(p); if (!shown(p, cs)) return;
       const chars = p.getBoundingClientRect().width / (parseFloat(cs.fontSize) * .5);
       if (chars > 95 && p.innerText.length > 160) add(out, 'long-lines', p, { detail: `About ${Math.round(chars)} characters a line; 60 to 80 is easier to read.`, css: 'max-width:72ch !important;' });
-    });
+    }, 3000);
 
     // 10. a lone word on the last line of a heading
-    document.querySelectorAll('h1,h2,h3').forEach(h => {
+    each(document.querySelectorAll('h1,h2,h3'), 'headings', h => {
       if (skip(h)) return; const cs = css(h); if (!shown(h, cs) || cs.textWrap === 'balance' || cs.textWrapStyle === 'balance' || cs.textWrap === 'pretty') return;
       const words = h.innerText.trim().split(/\s+/); if (words.length < 4) return;
       const rg = document.createRange(); rg.selectNodeContents(h); const rects = [...rg.getClientRects()].filter(r => r.width > 2);
@@ -185,28 +191,26 @@
       if (lines.length < 2) return; const last = rects.filter(r => Math.round(r.top) === lines[lines.length - 1]);
       const w = last.reduce((a, r) => a + r.width, 0);
       if (w < h.getBoundingClientRect().width * .18 && !/\s/.test(h.innerText.trim().split('\n').pop().trim())) add(out, 'lone-word', h, { detail: 'The last line of this heading is a single word.', css: 'text-wrap:balance !important;' });
-    });
+    }, 1000);
 
     // 11. images: broken, stretched, missing alt
-    document.querySelectorAll('img').forEach(im => {
+    each(document.querySelectorAll('img'), 'images', im => {
       if (skip(im)) return; const cs = css(im);
       if (im.complete && im.naturalWidth === 0 && im.getAttribute('src') && cs.display !== 'none') return add(out, 'broken-image', im, { detail: 'The image file did not load.', fix: 'attr', attr: 'src', value: im.getAttribute('src') });
       if (!shown(im, cs)) return;
       const r = im.getBoundingClientRect();
       if (im.naturalWidth && im.naturalHeight && cs.objectFit === 'fill') { const a = im.naturalWidth / im.naturalHeight, b = r.width / r.height; if (Math.abs(a - b) / a > .06) add(out, 'stretched', im, { detail: 'The image is squashed or stretched out of its shape.', css: 'object-fit:cover !important;' }); }
       if (!im.hasAttribute('alt') && !/^(presentation|none)$/.test(im.getAttribute('role') || '')) add(out, 'no-alt', im, { detail: 'No alt text, so screen readers skip or misread it.', fix: 'attr', attr: 'alt', value: '' });
-    });
+    }, 2000);
 
     // 12. boxes that are empty on screen (content missing)
-    let n = 0;
-    for (const b of document.querySelectorAll('main div,main section,main article,main li,body > div div,section,article')) {
-      if (++n > 5000) break;
-      if (skip(b)) continue; const cs = css(b); if (!shown(b, cs) || !boxy(cs) || cs.backgroundImage !== 'none') continue;
+    each(document.querySelectorAll('main div,main section,main article,main li,body > div div,section,article'), 'empty boxes', b => {
+      if (skip(b)) return; const cs = css(b); if (!shown(b, cs) || !boxy(cs) || cs.backgroundImage !== 'none') return;
       const r = b.getBoundingClientRect();
       if (r.height > 60 && r.width > 120 && !clean(b.innerText) && !b.querySelector('img,svg,canvas,video,iframe,input,textarea,select,picture,object,embed') && getComputedStyle(b, '::before').content === 'none') add(out, 'empty-box', b, { detail: 'A box with nothing visible inside it.' });
-    }
+    }, 5000);
 
-    icons(out);
+    safe('icons', () => icons(out));
     return dedupe(out);
   }
 
@@ -290,7 +294,8 @@
 
   function screen(device) {
     const out = [], vh = H();
-    const heroEl = hero();
+    let heroEl = null;
+    safe('hero', () => { heroEl = hero(); });
     const els = [...document.querySelectorAll('h1,h2,h3,h4,p,li,button,label,blockquote,figcaption')].filter(e => {
       if (e.closest(SKIP) || e.closest('header,nav,[role="banner"],[role="navigation"]') || pinned(e)) return false;
       const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
@@ -343,5 +348,6 @@
     return { title: document.title, lang: document.documentElement.lang || '', url: location.href, height: document.documentElement.scrollHeight, headings, navigation, ctas, forms };
   }
 
-  window.DSScan = { statics, screen, links, outline, version: 2 };
+  const screenSafe = device => { let r = []; safe('on-screen checks', () => { r = screen(device); }); return r; };
+  window.DSScan = { statics, screen: screenSafe, links, outline, errors: () => errors.slice(), version: 3 };
 })();
