@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' ds: data:; connect-src 'self' ds:; frame-src http: https: dslocal:">
+<title>Design Scanner</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <nav class="side" aria-label="Main">
+    <div class="logo" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111316" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke-linecap="round"/><circle cx="12" cy="12" r="1.4" fill="#0a64f0" stroke="none"/></svg>
+    </div>
+    <button class="nav" data-go="home" aria-label="Home" title="Home"></button>
+    <button class="nav" data-go="scan" aria-label="Scan results" title="Scan results"></button>
+    <button class="nav" data-go="review" aria-label="AI review" title="AI review"></button>
+    <button class="nav" data-go="knowledge" aria-label="Knowledge sources" title="Knowledge sources"></button>
+    <button class="nav" data-go="reports" aria-label="Reports" title="Reports"></button>
+    <div class="grow"></div>
+    <button class="nav" data-go="settings" aria-label="Settings" title="Settings"></button>
+  </nav>
+  <main id="view" tabindex="-1"></main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+{
+  "name": "design-scanner",
+  "productName": "Design Scanner",
+  "version": "1.0.0",
+  "description": "Paste a website or drop web files: find design mistakes at desktop, iPad and phone sizes, preview fixes, and get UX/UI advice grounded in your standards.",
+  "main": "src/main/main.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "node scripts/dist.js",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "test": "node --test test/core.test.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.700.0",
+    "adm-zip": "^0.5.16",
+    "google-auth-library": "^9.15.1",
+    "pdf-parse": "1.1.1"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "app.designscanner.desktop",
+    "productName": "Design Scanner",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "package.json"],
+    "asar": true,
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "icon": "build/icon.png"
+    },
+    "dmg": { "title": "Design Scanner" },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "Design Scanner" },
+    "linux": { "target": ["AppImage"], "category": "Development", "icon": "build/icon.png" }
+  }
+}

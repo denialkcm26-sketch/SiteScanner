@@ -1,0 +1,93 @@
+// Tests for the parts that run without Electron: issues, scores, exports, knowledge passages, local files.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const store = require('../src/main/store');
+const { mergeFindings, applyDecisions, score, fixCss } = require('../src/main/issues');
+const exporter = require('../src/main/exporter');
+const knowledge = require('../src/main/knowledge');
+const local = require('../src/main/local');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-test-'));
+store.init(tmp);
+
+const findings = [
+  { kind: 'contrast', sel: 'main > p.low', gsel: 'main > p.low', text: 'Low', where: 'Pricing', detail: 'Contrast 2.9:1', css: 'color:#5f564d !important;', x: 10, y: 20, w: 300, h: 20, device: 'desktop' },
+  { kind: 'contrast', sel: 'main > p.low', gsel: 'main > p.low', text: 'Low', where: 'Pricing', detail: 'Contrast 2.9:1', css: 'color:#5f564d !important;', x: 10, y: 20, w: 300, h: 20, device: 'phone' },
+  { kind: 'tap-target', sel: 'header > a', gsel: 'header > a', text: 'About', where: '', detail: 'Only 20px', css: 'min-height:44px !important;', x: 0, y: 0, w: 40, h: 20, device: 'phone' }
+];
+const pages = [{ path: '/', url: 'https://example.com/', title: 'Home', shots: {}, sizes: {} }];
+
+test('findings merge per element across screen sizes', () => {
+  const m = mergeFindings('/', findings);
+  assert.strictEqual(m.length, 2);
+  assert.deepStrictEqual(m.find(i => i.kind === 'contrast').devices, ['desktop', 'phone']);
+});
+
+test('decisions and scores', () => {
+  const m = mergeFindings('/', findings);
+  let issues = applyDecisions(m, {});
+  const s1 = score(issues, pages);
+  assert.ok(s1.overall < 100 && s1.overall > 50, 'score ' + s1.overall);
+  assert.strictEqual(s1.categories.text, 1);
+  assert.strictEqual(s1.categories.touch, 1);
+  const key = m[0].key;
+  issues = applyDecisions(m, { [key]: { status: 'resolved', css: 'main > p.low { color: #333 !important; }' } });
+  const s2 = score(issues, pages);
+  assert.ok(s2.overall > s1.overall);
+  assert.strictEqual(fixCss(issues[0], 'desktop'), 'main > p.low { color: #333 !important; }');
+});
+
+test('CSS export wraps device-only fixes in media queries', () => {
+  const m = mergeFindings('/', findings);
+  const issues = applyDecisions(m, Object.fromEntries(m.map(i => [i.key, { status: 'resolved' }])));
+  const scan = { url: 'https://example.com', startedAt: new Date().toISOString(), devices: ['desktop', 'phone'], pages, errors: [] };
+  const css = exporter.toCss(scan, issues);
+  assert.match(css, /main > p\.low \{\n  color:#5f564d !important;\n\}/);
+  assert.match(css, /@media \(max-width: 599px\) \{[\s\S]*header > a/);
+  const md = exporter.toMarkdown(scan, issues, score(issues, pages), {
+    overall_score: 70, headline: 'Ok', summary: 'Fine.', model: 'm', provider: 'p', createdAt: new Date().toISOString(), page: '/',
+    top_priorities: [{ title: 'T', impact: 'high', effort: 'low', source: 'WCAG 2.2 · 1.4.3', fix: 'F' }],
+    compliance: [{ requirement: 'Contrast', standard: 'WCAG 2.2 · 1.4.3', status: 'fails', evidence: 'x' }],
+    redesign_ideas: [], accessibility_notes: [], conversion_insights: []
+  });
+  assert.match(md, /Regulation check/);
+  assert.match(md, /\| Contrast \| WCAG 2.2 · 1.4.3 \| fails \|/);
+  const html = exporter.toHtml(scan, issues, score(issues, pages), null);
+  assert.match(html, /<!doctype html>/);
+  assert.doesNotMatch(html, /<script/);
+});
+
+test('knowledge: default sources, chunks and relevant passages', () => {
+  const list = knowledge.list();
+  assert.strictEqual(list.length, 12);
+  assert.strictEqual(list.find(s => s.title === 'UI/UX design library').kind, 'Repo');
+  assert.strictEqual(list.find(s => s.title === 'WCAG 2.2').kind, 'Web');
+  const wcag = list.find(s => s.title === 'WCAG 2.2');
+  const body = '## 1.4.3 Contrast (Minimum)\n\nThe visual presentation of text has a contrast ratio of at least 4.5:1.\n\n' + 'Filler paragraph about history. '.repeat(80) + '\n\n## 2.5.8 Target Size (Minimum)\n\nThe size of the target for pointer inputs is at least 24 by 24 CSS pixels.';
+  fs.mkdirSync(path.join(tmp, 'knowledge'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'knowledge', wcag.id + '.txt'), body);
+  const idx = knowledge.list().map(s => s.id === wcag.id ? { ...s, status: 'ready' } : s);
+  store.writeJSON(path.join(tmp, 'knowledge', 'index.json'), idx);
+  const m = mergeFindings('/', findings);
+  const k = knowledge.passages(m, null, 5000);
+  assert.ok(k.passages.length >= 1);
+  assert.match(k.passages[0].text, /contrast ratio|24 by 24/);
+});
+
+test('local files: html import, serving and no path escapes', () => {
+  const src = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-site-'));
+  fs.mkdirSync(path.join(src, 'css'));
+  fs.writeFileSync(path.join(src, 'css', 'site.css'), 'body{color:red}');
+  fs.writeFileSync(path.join(src, 'index.html'), '<link href="css/site.css" rel="stylesheet"><a href="about.html">About</a>');
+  fs.writeFileSync(path.join(src, 'about.html'), '<h1>About</h1>');
+  const r = local.importFiles([path.join(src, 'index.html'), path.join(src, 'about.html')]);
+  assert.strictEqual(r.pages, 2);
+  assert.match(r.entry, /^dslocal:\/\/index-[a-f0-9]{6}\/index\.html$/);
+  assert.strictEqual(r.seeds.length, 1);
+  assert.ok(local.resolve(r.entry.replace('index.html', 'css/site.css')), 'neighbour stylesheet copied');
+  assert.strictEqual(local.resolve(r.entry.replace('index.html', '..%2F..%2Fsettings.json')), null);
+  assert.strictEqual(local.resolve(r.entry.replace('index.html', 'missing.png')), null);
+});

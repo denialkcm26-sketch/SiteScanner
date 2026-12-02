@@ -1,0 +1,653 @@
+/* Design Scanner: the app's screens. Plain JavaScript, no build step. Talks to the main process only through window.ds (preload.js). */
+'use strict';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const view = $('#view');
+
+const I = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M4 12h16"/>',
+  review: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+  knowledge: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  reports: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M5 12l5 5 9-10"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  down: '<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', up: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', ipad: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>'
+};
+const svg = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
+const COLORS = { layout: '#c76b00', text: '#e5484d', touch: '#7c4dff', media: '#0a64f0', icons: '#0f9488' };
+const STATUS = { fails: ['Fails', '#e5484d'], at_risk: ['At risk', '#c76b00'], passes: ['Passes', '#0f9488'] };
+const LEVEL = { high: '#e5484d', medium: '#c76b00', low: '#0f9488' };
+
+const S = {
+  info: null, screen: 'home', scans: [], current: null, data: null,
+  filter: 'open', cat: null, page: null, device: null, mode: 'live', selected: null, previews: {},
+  running: null, log: [], reviewBusy: false, reviewErr: '', reviewPage: null,
+  kb: [], kbOpen: {}, settings: null, secrets: {}, reports: [], fixBusy: null
+};
+
+function toast(msg, bad) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = bad ? 'bad' : ''; }, bad ? 6000 : 2600);
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const fmt = iso => iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+const kindLabel = k => (S.info.kinds[k] ? S.info.kinds[k].label : k);
+const catOf = k => (S.info.kinds[k] ? S.info.kinds[k].cat : 'layout');
+const siteName = s => s.label || (s.url && s.url.startsWith('dslocal:') ? 'Local files' : (() => { try { return new URL(s.url).hostname.replace(/^www\./, ''); } catch (e) { return s.url; } })());
+const asRule = (sel, css) => { const c = String(css || '').trim(); if (!c) return ''; return /\{[\s\S]*\}/.test(c) ? c : `${sel} { ${c} }`; };
+function fixCss(i, dev) {
+  if (i.customCss) return i.customCss;
+  if (i.aiFix && i.aiFix.css) return i.aiFix.css;
+  const pd = dev && i.perDevice[dev];
+  return (pd && pd.css) || i.css || '';
+}
+async function guard(fn, el) {
+  if (el) el.disabled = true;
+  try { return await fn(); } catch (e) { toast(e.message || String(e), true); } finally { if (el) el.disabled = false; }
+}
+
+// ---------------- navigation ----------------
+function go(screen) {
+  if (S.screen === 'scan' && screen !== 'scan') S.previews = {};
+  S.screen = screen;
+  $$('.nav').forEach(b => { const on = b.dataset.go === screen; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  render();
+  view.scrollTop = 0;
+}
+function render() {
+  ({ home: renderHome, scan: renderScan, review: renderReview, knowledge: renderKnowledge, settings: renderSettings, reports: renderReports })[S.screen]();
+}
+const header = (title, sub, acts = '') => `<header class="head"><div style="min-width:0"><h1 class="title disp">${title}</h1><p class="sub">${sub}</p></div><div class="acts">${acts}</div></header>`;
+const providerPill = () => {
+  const p = S.settings.provider, m = S.settings.models[p];
+  return `<button class="pill" data-act="nav" data-to="settings"><span class="dot" style="background:${p === 'copy' ? '#c76b00' : '#0a64f0'}"></span>${esc(S.info.providers[p].label)}${m ? ' · ' + esc(m) : ''}</button>`;
+};
+const noScan = what => `<section class="card empty"><p class="disp" style="font-size:22px;color:#111316;margin:0 0 8px">No scan open</p><p>Scan a site or open a recent scan on Home to see ${what}.</p><button class="btn" data-act="nav" data-to="home">Go to Home</button></section>`;
+
+// ---------------- home ----------------
+function renderHome() {
+  const s = S.settings;
+  const last = S.scans.find(x => x.summary);
+  const devs = Object.entries(S.info.devices).map(([k, d]) => `<button type="button" class="pill ${s.devices.includes(k) ? 'on' : ''}" data-act="toggleDevice" data-dev="${k}" aria-pressed="${s.devices.includes(k)}">${svg(k, 16)}${esc(d.label)} ${d.width}</button>`).join('');
+  const run = S.running;
+  view.innerHTML = header('Design Scanner', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', providerPill()) + `
+  <div class="row">
+    <section class="card hero">
+      <div class="eyebrow">New scan</div>
+      <h2 class="disp">Find the design mistakes on any page</h2>
+      <p class="mut" style="margin:0 0 28px;font-size:16px;max-width:540px">Paste a link or drop your web files. A real browser opens them at three screen sizes, marks every problem on the page and suggests a fix.</p>
+      <form class="urlform" id="urlform">
+        <label for="url" class="sr">Website address</label>${svg('link')}
+        <input id="url" type="text" inputmode="url" placeholder="https://example.com" autocomplete="url" spellcheck="false" ${run ? 'disabled' : ''}>
+        <button class="btn" type="submit" ${run ? 'disabled' : ''}>Scan site ${svg('arrow', 18)}</button>
+      </form>
+      <div class="drop" id="drop">
+        <span class="up">${svg('up')}</span>
+        <span style="flex:1 1 220px;min-width:0"><span style="display:block;font-weight:600">Or scan files from your computer</span><span class="lbl">Drop a .zip of a site or .html files here. Pages, styles and images inside are checked the same way.</span></span>
+        <button type="button" class="ghost" data-act="pickFiles" ${run ? 'disabled' : ''}>Choose files</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px">
+        ${devs}
+        <label class="pill" style="cursor:default">Crawl <input id="limit" type="number" min="1" max="500" value="${s.crawlLimit}" style="width:52px;border:0;background:transparent;font:inherit;text-align:center" aria-label="Pages to crawl"> pages</label>
+        <button type="button" class="pill" data-act="nav" data-to="settings">${svg('lock', 16)}${s.signins.length ? 'Signed in: ' + esc(s.signins.slice(0, 2).join(', ')) : 'Sign in to a site'}</button>
+      </div>
+      ${run ? `<div class="progress"><div style="display:flex;align-items:center;gap:10px"><span class="spin"></span><b style="flex:1">${esc(S.log[S.log.length - 1] || 'Starting…')}</b><button class="ghost danger" data-act="cancelScan">Stop</button></div><div class="log" id="log">${S.log.slice(-60).map(esc).join('<br>')}</div></div>` : ''}
+    </section>
+    <section class="card" style="flex:1 1 320px;padding:30px;display:flex;flex-direction:column;gap:18px">
+      ${last ? lastCard(last) : `<h2 class="h">Last scan</h2><p class="mut">Your scans will show up here.</p>`}
+    </section>
+  </div>
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><h2 class="h">Recent scans</h2></div>
+    ${S.scans.length ? `<div style="overflow-x:auto"><div style="min-width:760px;display:flex;flex-direction:column;gap:10px">
+      <div class="lbl" style="display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.2fr) 90px;gap:16px;padding:0 16px"><span>Site</span><span>Crawled</span><span>Open</span><span>Score</span><span>Scanned</span><span></span></div>
+      ${S.scans.slice(0, 30).map(recentRow).join('')}</div></div>` : '<p class="mut">No scans yet.</p>'}
+  </section>`;
+  $('#urlform').addEventListener('submit', e => { e.preventDefault(); startScan({ url: $('#url').value.trim() }); });
+  $('#limit').addEventListener('change', e => saveSettings({ crawlLimit: +e.target.value }));
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', e => {
+    e.preventDefault();
+    if (S.running) return;
+    const paths = [...e.dataTransfer.files].map(f => window.ds.local.pathFor(f)).filter(Boolean);
+    if (paths.length) importAndScan(paths);
+  });
+  const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
+}
+function lastCard(x) {
+  const sm = x.summary;
+  const max = Math.max(1, ...Object.values(sm.categories));
+  return `<div style="display:flex;justify-content:space-between;align-items:center"><h2 class="h">Last scan</h2><span class="tag">${esc(siteName(x))}</span></div>
+  <div style="display:flex;align-items:flex-end;gap:14px"><span class="disp" style="font-size:78px;line-height:.9;color:#0a64f0">${sm.overall}</span><span class="mut" style="padding-bottom:8px">design score<br>${plural(sm.open, 'open mistake')} on ${plural(x.pages, 'page')}</span></div>
+  ${Object.entries(S.info.categories).map(([c, n]) => `<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${COLORS[c]}"></span>${esc(n)}</span><b>${sm.categories[c] || 0}</b></div><div class="bar"><i style="width:${(sm.categories[c] || 0) / max * 100}%;background:${COLORS[c]}"></i></div></div>`).join('')}
+  <button class="ghost" style="margin-top:auto" data-act="openScan" data-site="${esc(x.site)}" data-id="${esc(x.id)}">${svg('scan', 18)}Open results</button>`;
+}
+function recentRow(x) {
+  const sm = x.summary;
+  const name = siteName(x);
+  return `<button class="inner recent" data-act="openScan" data-site="${esc(x.site)}" data-id="${esc(x.id)}">
+    <span style="display:flex;align-items:center;gap:14px;min-width:0"><span class="avatar">${esc(name[0].toUpperCase())}</span><span style="min-width:0"><span style="display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span><span class="lbl">${x.url.startsWith('dslocal:') ? 'Local files' : x.signedIn ? 'Signed in' : 'Public site'}${x.status === 'running' ? ' · running' : x.status === 'cancelled' ? ' · stopped early' : ''}${x.hasReview ? ' · AI review' : ''}</span></span></span>
+    <span>${plural(x.pages, 'page')}</span>
+    <span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#e5484d"></span>${sm ? sm.open : '–'} open</span>
+    <span class="disp" style="font-size:22px;color:${sm && sm.overall < 70 ? '#c76b00' : '#0a64f0'}">${sm ? sm.overall : '–'}</span>
+    <span class="mut" style="font-size:13px">${fmt(x.startedAt)}</span>
+    <span style="justify-self:end;color:#5f6670">${svg('right')}</span></button>`;
+}
+
+async function startScan(opts) {
+  if (!opts.url && !opts.seeds) return toast('Paste a web address first.', true);
+  let url = opts.url;
+  if (url && !/^(https?|dslocal):\/\//i.test(url)) url = 'https://' + url;
+  const limit = +($('#limit') ? $('#limit').value : S.settings.crawlLimit);
+  await guard(async () => {
+    const r = await window.ds.scan.start({ ...opts, url, limit: opts.limit || limit, devices: S.settings.devices });
+    S.running = r; S.log = ['Starting…'];
+    renderHome();
+  });
+}
+async function importAndScan(paths) {
+  await guard(async () => {
+    toast('Preparing files…');
+    const r = await window.ds.local.import(paths);
+    toast(`${r.pages} pages found in ${r.label}`);
+    await startScan({ url: r.entry, seeds: r.seeds, label: r.label, limit: Math.max(r.pages, 1) });
+  });
+}
+
+// ---------------- scan results ----------------
+async function openScan(site, id) {
+  const d = await window.ds.scan.get(site, id);
+  S.current = { site, id }; S.data = d;
+  S.page = d.scan.pages[0] ? d.scan.pages[0].path : null;
+  S.device = d.scan.devices.includes('desktop') ? 'desktop' : d.scan.devices[0];
+  S.selected = null; S.cat = null; S.filter = 'open'; S.previews = {};
+  S.reviewPage = S.page;
+  go('scan');
+}
+async function reloadData() {
+  if (!S.current) return;
+  S.data = await window.ds.scan.get(S.current.site, S.current.id);
+}
+function pageIssues() {
+  const d = S.data;
+  return d.issues.filter(i => i.page === S.page && (i.devices.includes(S.device) || i.devices.includes('all')));
+}
+function visibleIssues() {
+  return pageIssues().filter(i => (S.filter === 'all' || i.status === S.filter) && (!S.cat || catOf(i.kind) === S.cat));
+}
+function renderScan() {
+  if (!S.data) { view.innerHTML = header('Scan results', 'Mistakes on the page, marked where they are.') + noScan('results'); return; }
+  const { scan } = S.data;
+  const pages = scan.pages.map(p => `<option value="${esc(p.path)}" ${p.path === S.page ? 'selected' : ''}>${esc(p.title ? p.title.slice(0, 50) + ' · ' : '')}${esc(p.path)}</option>`).join('');
+  const seg = scan.devices.map(d => `<button class="pill ${d === S.device ? 'on' : ''}" data-act="device" data-dev="${d}" aria-pressed="${d === S.device}">${svg(d, 16)}${S.info.devices[d].width}</button>`).join('');
+  view.innerHTML = header(esc(siteName(scan)), `${plural(scan.pages.length, 'page')} · ${plural(scan.devices.length, 'screen size')} · scanned ${fmt(scan.startedAt)}${scan.status === 'cancelled' ? ' · stopped early' : ''}${scan.errors.length ? ` · ${scan.errors.length} could not be scanned` : ''}`,
+    `<div class="seg" role="group" aria-label="Screen size">${seg}</div>
+     <button class="ghost" data-act="nav" data-to="reports">${svg('down', 18)}Export</button>
+     <button class="btn" data-act="nav" data-to="review">${svg('review', 18)}AI review</button>`) + `
+  <div class="scores" id="scores"></div>
+  <div class="row">
+    <section class="card" style="flex:1 1 420px;padding:22px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
+        <h2 class="h">Mistakes</h2>
+        <label class="sr" for="pagesel">Page</label><select id="pagesel" class="field" style="height:40px;width:auto;max-width:60%;border-radius:999px">${pages}</select>
+      </div>
+      <div id="filters" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      <div class="issues" id="issues"></div>
+    </section>
+    <section class="card viewer">
+      <div class="bar-top">
+        <div class="seg"><button class="pill sm ${S.mode === 'live' ? 'on' : ''}" data-act="mode" data-mode="live">Live page</button><button class="pill sm ${S.mode === 'shot' ? 'on' : ''}" data-act="mode" data-mode="shot">Screenshot</button></div>
+        <div class="addr" id="addr"></div>
+        <button class="icobtn" data-act="reloadLive" aria-label="Reload the live page">${svg('refresh', 18)}</button>
+      </div>
+      <div class="stage" id="stage"></div>
+    </section>
+  </div>`;
+  $('#pagesel').addEventListener('change', e => { S.page = e.target.value; S.selected = null; S.previews = {}; renderScanParts(); setupViewer(); });
+  renderScanParts();
+  setupViewer();
+}
+function renderScanParts() {
+  const sm = S.data.summary;
+  const cats = S.info.categories;
+  const cards = [`<button class="card score ${!S.cat ? 'on' : ''}" data-act="cat" data-cat=""><span class="lbl" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#0a64f0"></span>Overall</span><span class="disp num" style="color:#0a64f0">${sm.overall}</span><span class="lbl">design score · page ${sm.pageScores[S.page] != null ? sm.pageScores[S.page] : '–'}</span></button>`]
+    .concat(Object.entries(cats).map(([c, n]) => `<button class="card score ${S.cat === c ? 'on' : ''}" data-act="cat" data-cat="${c}"><span class="lbl" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${COLORS[c]}"></span>${esc(n)}</span><span class="disp num">${sm.categories[c] || 0}</span><span class="lbl">open on the whole site</span></button>`));
+  $('#scores').innerHTML = cards.join('');
+  const all = pageIssues();
+  const n = st => all.filter(i => st === 'all' || i.status === st).length;
+  $('#filters').innerHTML = ['open', 'resolved', 'ignored', 'all'].map(f => `<button class="pill sm ${S.filter === f ? 'on' : ''}" data-act="filter" data-f="${f}" aria-pressed="${S.filter === f}">${f[0].toUpperCase() + f.slice(1)} ${n(f)}</button>`).join('');
+  const list = visibleIssues();
+  $('#issues').innerHTML = list.length ? list.map((i, k) => issueCard(i, k + 1)).join('') : `<div class="empty">${S.filter === 'open' ? 'No open mistakes here at this screen size.' : 'Nothing in this list.'}</div>`;
+}
+function issueCard(i, n) {
+  const sel = S.selected === i.key;
+  const css = fixCss(i, S.device);
+  const pv = !!S.previews[i.key];
+  const dev = i.devices.includes('all') ? 'All sizes' : i.devices.map(d => S.info.devices[d] ? S.info.devices[d].label : d).join(', ');
+  return `<article class="inner issue ${sel ? 'sel' : ''} ${i.status}" data-act="select" data-key="${i.key}">
+  <div style="display:flex;gap:12px;align-items:flex-start">
+    <span class="num-badge" style="background:${COLORS[catOf(i.kind)]}">${n}</span>
+    <div style="min-width:0;flex:1">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center"><h3>${esc(kindLabel(i.kind))}</h3><span class="tag">${esc(dev)}</span></div>
+      <p>${esc((i.perDevice[S.device] && i.perDevice[S.device].detail) || i.detail)}</p>
+      <span class="lbl">${esc(i.where || 'Page')}${i.text ? ' · “' + esc(i.text.slice(0, 50)) + '”' : ''}</span>
+      ${sel ? `
+        ${i.aiFix ? `<div class="inner" style="background:#fff;padding:10px 12px;margin-top:10px"><span class="lbl" style="display:flex;gap:6px;align-items:center">${svg('review', 14)}AI fix · ${esc(i.aiFix.source || '')}</span><p style="margin:4px 0 0">${esc(i.aiFix.explanation || '')}</p>${i.aiFix.html_change ? `<p style="margin:4px 0 0"><b>Markup change:</b> ${esc(i.aiFix.html_change)}</p>` : ''}</div>` : ''}
+        ${i.fix === 'attr' && !css ? `<p class="lbl" style="margin-top:10px">This needs a change in the page's markup (${esc(i.attr)}), so there is no CSS to preview. Ask the AI for the exact change.</p>` : `
+        <label class="lbl" for="css-${i.key}" style="margin-top:10px">Fix (CSS, you can edit it)</label>
+        <textarea class="field" id="css-${i.key}" rows="3" data-stop="1">${esc(asRule(i.sel, css))}</textarea>`}
+        <div class="tools">
+          ${css || i.fix !== 'attr' ? `<button class="pill sm ${pv ? 'on' : ''}" data-act="preview" data-key="${i.key}">${svg('eye', 16)}${pv ? 'Previewing' : 'Preview fix'}</button>` : ''}
+          ${i.status !== 'resolved' ? `<button class="pill sm" data-act="status" data-st="resolved" data-key="${i.key}">${svg('check', 16)}Resolve</button>` : ''}
+          ${i.status !== 'ignored' ? `<button class="pill sm" data-act="status" data-st="ignored" data-key="${i.key}">${svg('x', 16)}Ignore</button>` : ''}
+          ${i.status !== 'open' ? `<button class="pill sm" data-act="status" data-st="open" data-key="${i.key}">Reopen</button>` : ''}
+          <button class="pill sm" data-act="askAI" data-key="${i.key}" ${S.fixBusy === i.key ? 'disabled' : ''}>${S.fixBusy === i.key ? '<span class="spin"></span>Asking…' : svg('review', 16) + 'Ask AI'}</button>
+        </div>
+        <code class="lbl" style="display:block;margin-top:8px;word-break:break-all">${esc(i.sel)}</code>` : ''}
+    </div>
+  </div></article>`;
+}
+
+// The live page: a <webview> on the scanner's session (your sign-ins), scaled to fit and set to the device width.
+let wv = null, wvReady = false;
+function currentPage() { return S.data.scan.pages.find(p => p.path === S.page) || S.data.scan.pages[0]; }
+function marksData() {
+  return visibleIssues().map((i, k) => ({ n: k + 1, s: i.sel, c: COLORS[catOf(i.kind)], key: i.key }));
+}
+function setupViewer() {
+  const stage = $('#stage'); if (!stage) return;
+  const page = currentPage();
+  if (!page) { stage.innerHTML = '<div class="empty">This scan has no pages.</div>'; return; }
+  $('#addr').innerHTML = `${svg('lock', 14)}&nbsp;${esc(page.finalUrl || page.url)}`;
+  wv = null; wvReady = false;
+  const D = S.info.devices[S.device];
+  if (S.mode === 'shot') {
+    const shot = page.shots && page.shots[S.device];
+    const size = page.sizes && page.sizes[S.device];
+    if (!shot) { stage.innerHTML = '<div class="empty">No screenshot for this screen size.</div>'; return; }
+    const W = stage.clientWidth - 24;
+    const w = Math.min(W, S.device === 'desktop' ? W : D.width);
+    stage.innerHTML = `<div class="shotwrap"><div class="shotbox" id="shotbox" style="width:${w}px;margin-top:12px"><img src="ds://sites/${esc(S.current.site)}/scans/${esc(S.current.id)}/${esc(shot)}" alt="Screenshot of ${esc(page.path)} at ${D.width}px"></div></div>`;
+    drawShotMarks(size);
+    return;
+  }
+  const W = stage.clientWidth, zoom = Math.min(1, W / D.width);
+  wv = document.createElement('webview');
+  wv.setAttribute('partition', 'persist:scanner');
+  if (D.ua) wv.setAttribute('useragent', D.ua);
+  wv.style.width = Math.round(D.width * zoom) + 'px';
+  wv.style.left = Math.round((W - D.width * zoom) / 2) + 'px';
+  wv.setAttribute('src', page.finalUrl || page.url);
+  stage.innerHTML = '';
+  stage.appendChild(wv);
+  wv.addEventListener('dom-ready', async () => {
+    wvReady = true;
+    try { wv.setZoomFactor(zoom); } catch (e) { }
+    // previews are lost when the page reloads; put them back
+    for (const [key, p] of Object.entries(S.previews)) {
+      try { S.previews[key].cssKey = await window.ds.fix.preview(wv.getWebContentsId(), p.rule); } catch (e) { delete S.previews[key]; }
+    }
+    setTimeout(drawLiveMarks, 600);
+  });
+  wv.addEventListener('did-fail-load', e => { if (e.errorCode !== -3 && e.isMainFrame) toast(`The live page did not load (${e.errorDescription}). Try the Screenshot view.`, true); });
+}
+function drawShotMarks(size) {
+  const box = $('#shotbox'); if (!box || !size) return;
+  const marks = visibleIssues().map((i, k) => ({ i, n: k + 1, b: i.perDevice[S.device] || i.perDevice[Object.keys(i.perDevice)[0]] })).filter(x => x.b && x.b.w != null);
+  box.insertAdjacentHTML('beforeend', marks.map(({ i, n, b }) => `<span class="mk ${S.selected === i.key ? 'sel' : ''}" data-mk="${i.key}" style="left:${b.x / size.width * 100}%;top:${b.y / size.height * 100}%;width:${Math.max(.5, b.w / size.width * 100)}%;height:${Math.max(.1, b.h / size.height * 100)}%;border-color:${COLORS[catOf(i.kind)]}"><b style="background:${COLORS[catOf(i.kind)]}">${n}</b></span>`).join(''));
+}
+function drawLiveMarks() {
+  if (!wv || !wvReady) return;
+  const M = marksData().map(({ n, s, c }) => ({ n, s, c }));
+  wv.executeJavaScript(`(() => {
+    const M = ${JSON.stringify(M)};
+    let root = document.getElementById('__ds_marks'); if (root) root.remove();
+    root = document.createElement('div'); root.id = '__ds_marks';
+    root.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none';
+    document.documentElement.appendChild(root);
+    const boxes = M.map(m => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;border:2px solid ' + m.c + ';border-radius:6px;box-sizing:border-box;transition:box-shadow .2s;pointer-events:none';
+      const b = document.createElement('b'); b.textContent = m.n; b.style.cssText = 'position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:' + m.c + ';color:#fff;font:600 11px/22px system-ui,sans-serif;text-align:center'; d.appendChild(b); root.appendChild(d); return d; });
+    const find = s => { try { return document.querySelector(s); } catch (e) { return null; } };
+    function place() { M.forEach((m, i) => { const e = find(m.s), d = boxes[i]; if (!e) { d.style.display = 'none'; return; } const r = e.getBoundingClientRect(); if (!r.width && !r.height) { d.style.display = 'none'; return; }
+      d.style.display = 'block'; d.style.left = (r.left + scrollX - 3) + 'px'; d.style.top = (r.top + scrollY - 3) + 'px'; d.style.width = (r.width + 6) + 'px'; d.style.height = (r.height + 6) + 'px'; }); }
+    place(); clearInterval(window.__dsT); window.__dsT = setInterval(place, 700); addEventListener('resize', place);
+    window.__dsFocus = n => { const i = M.findIndex(m => m.n === n); if (i < 0) return false; const e = find(M[i].s); if (!e) return false;
+      e.scrollIntoView({ block: 'center', behavior: 'smooth' }); boxes.forEach(b => b.style.boxShadow = ''); boxes[i].style.boxShadow = '0 0 0 6px rgba(10,100,240,.35)'; setTimeout(place, 450); return true; };
+    return M.length;
+  })()`).catch(() => { });
+}
+function focusMark(key) {
+  const idx = visibleIssues().findIndex(i => i.key === key);
+  if (idx < 0) return;
+  if (S.mode === 'live' && wv && wvReady) wv.executeJavaScript(`window.__dsFocus && window.__dsFocus(${idx + 1})`).catch(() => { });
+  if (S.mode === 'shot') {
+    $$('.mk').forEach(m => m.classList.toggle('sel', m.dataset.mk === key));
+    const m = $(`.mk[data-mk="${key}"]`); if (m) m.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
+async function togglePreview(key) {
+  const i = S.data.issues.find(x => x.key === key);
+  if (S.previews[key]) {
+    if (wv && wvReady) await window.ds.fix.unpreview(wv.getWebContentsId(), S.previews[key].cssKey).catch(() => { });
+    delete S.previews[key];
+  } else {
+    if (S.mode !== 'live' || !wv || !wvReady) { toast('Switch to Live page to preview a fix.', true); return; }
+    const ta = $('#css-' + key);
+    const rule = ta ? ta.value : asRule(i.sel, fixCss(i, S.device));
+    if (!rule.trim()) return toast('There is no CSS to preview.', true);
+    const cssKey = await window.ds.fix.preview(wv.getWebContentsId(), rule);
+    S.previews[key] = { cssKey, rule };
+    focusMark(key);
+  }
+  renderScanParts();
+}
+async function setStatus(key, st) {
+  const i = S.data.issues.find(x => x.key === key);
+  const patch = { status: st };
+  const ta = $('#css-' + key);
+  if (ta && st === 'resolved') { const orig = asRule(i.sel, fixCss(i, S.device)); if (ta.value.trim() && ta.value.trim() !== orig.trim()) patch.css = ta.value.trim(); }
+  S.data = await window.ds.fix.set(S.current.site, S.current.id, key, patch);
+  toast(st === 'resolved' ? 'Resolved. The fix is kept for the CSS export.' : st === 'ignored' ? 'Ignored.' : 'Reopened.');
+  renderScanParts();
+  drawLiveMarks();
+}
+async function askAI(key) {
+  const i = S.data.issues.find(x => x.key === key);
+  S.fixBusy = key; renderScanParts();
+  try {
+    let ctx = { device: S.device };
+    if (S.mode === 'live' && wv && wvReady) {
+      ctx = { ...ctx, ...(await wv.executeJavaScript(`(() => { let e = null; try { e = document.querySelector(${JSON.stringify(i.sel)}); } catch (x) {} if (!e) return {};
+        const cs = getComputedStyle(e); const p = e.parentElement;
+        return { html: e.outerHTML.slice(0, 3000), parent: p ? p.outerHTML.slice(0, 1500) : '', styles: { color: cs.color, background: cs.backgroundColor, fontSize: cs.fontSize, fontWeight: cs.fontWeight, lineHeight: cs.lineHeight, display: cs.display, position: cs.position, width: cs.width, height: cs.height, padding: cs.padding, margin: cs.margin, opacity: cs.opacity } }; })()`).catch(() => ({}))) };
+    }
+    await window.ds.fix.ai(S.current.site, S.current.id, key, ctx);
+    await reloadData();
+    toast('AI fix ready. Preview it, then resolve.');
+  } catch (e) { toast(e.message, true); }
+  S.fixBusy = null; renderScanParts();
+}
+
+// ---------------- AI review ----------------
+function renderReview() {
+  if (!S.data) { view.innerHTML = header('AI review', 'Prioritised UX/UI advice grounded in your knowledge sources.') + noScan('an AI review'); return; }
+  const { scan, review } = S.data;
+  const ready = S.kb.filter(k => k.status === 'ready').length;
+  const copyMode = S.settings.provider === 'copy';
+  const pages = scan.pages.map(p => `<option value="${esc(p.path)}" ${p.path === (S.reviewPage || S.page) ? 'selected' : ''}>${esc(p.path)}</option>`).join('');
+  view.innerHTML = header('AI review', `${esc(siteName(scan))} · grounded in ${ready} knowledge source${ready === 1 ? '' : 's'}`,
+    `<label class="sr" for="rvpage">Page to review</label><select id="rvpage" class="field" style="height:44px;width:auto;border-radius:999px">${pages}</select>
+     ${providerPill()}
+     <button class="ghost" data-act="copyReport">${svg('copy', 18)}Copy report to Claude</button>
+     ${copyMode ? '' : `<button class="btn" data-act="runReview" ${S.reviewBusy ? 'disabled' : ''}>${S.reviewBusy ? '<span class="spin" style="border-color:rgba(255,255,255,.4);border-top-color:#fff"></span>Reviewing…' : svg('refresh', 18) + (review ? 'Run again' : 'Run review')}</button>`}`) +
+    (S.reviewErr ? `<div class="err">${esc(S.reviewErr)}</div>` : '') +
+    (ready ? '' : `<div class="err" style="background:#fff3e0;color:#6b3b00">No knowledge sources are cached yet, so advice can't cite them. <a href="#" data-act="nav" data-to="knowledge">Open Knowledge sources</a>.</div>`) +
+    (review ? reviewBody(review) : `<section class="card empty"><p class="disp" style="font-size:22px;color:#111316;margin:0 0 8px">${S.reviewBusy ? 'Claude is reviewing the page…' : 'No review yet'}</p><p>${copyMode ? 'You chose “Copy report to Claude”. Press Copy, then paste the text into a Claude chat and drag in the screenshots from the folder that opens.' : 'The review sends the desktop and phone screenshots, the scan findings, the page outline and the relevant passages from your knowledge sources.'}</p></section>`);
+  $('#rvpage').addEventListener('change', e => { S.reviewPage = e.target.value; });
+}
+function reviewBody(r) {
+  const quick = r.top_priorities.filter(p => p.quick_win || (p.effort === 'low')).length;
+  const comp = r.compliance || [];
+  const cc = s => comp.filter(c => c.status === s).length;
+  const src = s => `<div class="src">${svg('book', 16)}<span>${esc(s || 'General practice')}</span></div>`;
+  const dash = Math.round(453 * Math.max(0, Math.min(100, r.overall_score)) / 100);
+  return `<div class="row">
+    <section class="card" style="flex:1 1 380px;display:flex;gap:28px;align-items:center;flex-wrap:wrap">
+      <div class="ring"><svg width="170" height="170" viewBox="0 0 170 170" aria-hidden="true"><circle cx="85" cy="85" r="72" fill="none" stroke="rgba(17,19,22,.08)" stroke-width="12"/><circle cx="85" cy="85" r="72" fill="none" stroke="#0a64f0" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash} 453" transform="rotate(-90 85 85)"/></svg><div><span class="disp" style="font-size:52px;line-height:1">${r.overall_score}</span><span class="lbl">UX score</span></div></div>
+      <div style="flex:1 1 220px;min-width:0"><h2 class="disp" style="margin:0 0 10px;font-size:22px">${esc(r.headline)}</h2><p class="mut" style="margin:0">${esc(r.summary)}</p><p class="lbl" style="margin:10px 0 0">${esc(r.page)} · ${esc(r.model || '')} · ${fmt(r.createdAt)}${r.usage ? ` · ${(r.usage.input_tokens || 0).toLocaleString()} in / ${(r.usage.output_tokens || 0).toLocaleString()} out tokens` : ''}</p></div>
+    </section>
+    <section class="card" style="flex:1 1 360px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-content:center">
+      <div><span class="disp" style="font-size:44px;color:#0a64f0">${quick}</span><br><span class="lbl">Quick wins</span></div>
+      <div><span class="disp" style="font-size:44px;color:#c76b00">${r.redesign_ideas.length}</span><br><span class="lbl">Redesign ideas</span></div>
+      <div><span class="disp" style="font-size:44px;color:#e5484d">${cc('fails')}</span><br><span class="lbl">Requirements failed</span></div>
+    </section></div>
+  <section class="card"><h2 class="h" style="margin-bottom:18px">Top priorities</h2><div class="grid">
+    ${r.top_priorities.map((p, n) => `<article class="inner prio"><div style="display:flex;align-items:center;gap:12px"><span class="disp" style="font-size:26px;color:#0a64f0">${String(n + 1).padStart(2, '0')}</span><h3 style="margin:0;font-size:15px">${esc(p.title)}</h3></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="tag"><span class="dot" style="background:${LEVEL[p.impact]}"></span>Impact ${esc(p.impact)}</span><span class="tag"><span class="dot" style="background:${LEVEL[p.effort === 'low' ? 'low' : p.effort === 'high' ? 'high' : 'medium']}"></span>Effort ${esc(p.effort)}</span>${p.section ? `<span class="tag">${esc(p.section)}</span>` : ''}</div>
+      <p style="margin:0">${esc(p.fix)}</p>${src(p.source)}</article>`).join('')}</div></section>
+  ${comp.length ? `<section class="card">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px"><div><h2 class="h">Regulation check</h2><p class="lbl" style="margin:4px 0 0">Requirements from your knowledge sources that this page fails or puts at risk. A guide for your team, not a legal audit.</p></div>
+    <div style="display:flex;gap:6px">${Object.entries(STATUS).map(([k, [l, c]]) => `<span class="tag"><span class="dot" style="background:${c}"></span>${cc(k)} ${l.toLowerCase()}</span>`).join('')}</div></div>
+    <div style="overflow-x:auto"><div style="min-width:760px;display:flex;flex-direction:column;gap:8px">
+      <div class="lbl comp" style="padding-top:0;padding-bottom:0"><span>Requirement</span><span>Standard</span><span>Status</span><span>Evidence on this page</span></div>
+      ${comp.slice().sort((a, b) => ['fails', 'at_risk', 'passes'].indexOf(a.status) - ['fails', 'at_risk', 'passes'].indexOf(b.status)).map(c => `<div class="inner comp"><b style="font-size:14px">${esc(c.requirement)}</b><span class="lbl">${esc(c.standard)}</span><span class="tag" style="justify-self:start"><span class="dot" style="background:${(STATUS[c.status] || STATUS.at_risk)[1]}"></span>${(STATUS[c.status] || STATUS.at_risk)[0]}</span><span style="font-size:13px">${esc(c.evidence)}</span></div>`).join('')}
+    </div></div></section>` : ''}
+  <div class="row">
+    <section class="card" style="flex:1.4 1 480px"><h2 class="h" style="margin-bottom:16px">Redesign ideas by section</h2><div class="grid">
+      ${r.redesign_ideas.map(x => `<div class="inner" style="padding:18px 20px;display:flex;flex-direction:column;gap:8px"><span class="eyebrow">${esc(x.section)}</span><p style="margin:0">${esc(x.idea)}${x.why ? ` <span class="mut">${esc(x.why)}</span>` : ''}</p>${src(x.source)}</div>`).join('') || '<p class="mut">None.</p>'}</div></section>
+    <div style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:22px">
+      <section class="card"><h2 class="h">Accessibility notes</h2><ul class="notes">${r.accessibility_notes.map(x => `<li><span class="dot" style="background:${LEVEL[x.severity] || '#c76b00'}"></span><span>${esc(x.note)}<br><span class="lbl">${esc(x.source)}</span></span></li>`).join('') || '<li class="mut">None.</li>'}</ul></section>
+      <section class="card"><h2 class="h">Conversion insights</h2><ul class="notes">${r.conversion_insights.map(x => `<li><span class="dot" style="background:#0a64f0"></span><span>${esc(x.insight)}<br><span class="lbl">${esc(x.source)}</span></span></li>`).join('') || '<li class="mut">None.</li>'}</ul></section>
+    </div></div>`;
+}
+async function runReview() {
+  S.reviewBusy = true; S.reviewErr = ''; renderReview();
+  try {
+    await window.ds.review.run(S.current.site, S.current.id, S.reviewPage || S.page);
+    await reloadData();
+  } catch (e) { S.reviewErr = e.message; }
+  S.reviewBusy = false;
+  if (S.screen === 'review') renderReview();
+}
+
+// ---------------- knowledge ----------------
+function renderKnowledge() {
+  const kinds = ['PDF', 'Web', 'Repo'];
+  const KC = { PDF: '#e5484d', Web: '#7c4dff', Repo: '#0a64f0' };
+  const statusTag = k => k.status === 'ready' ? `<span class="tag"><span class="dot" style="background:#0f9488"></span>Cached ${fmt(k.fetchedAt)}</span>`
+    : k.status === 'fetching' ? '<span class="tag"><span class="spin" style="width:12px;height:12px"></span>Fetching…</span>'
+      : k.status === 'error' ? `<span class="tag" title="${esc(k.error)}"><span class="dot" style="background:#e5484d"></span>Couldn't read</span>` : '<span class="tag"><span class="dot" style="background:#c7ccd4"></span>Not fetched</span>';
+  view.innerHTML = header('Knowledge sources', 'Every AI review reads these and cites the one each recommendation comes from.', `<button class="ghost" data-act="kbFetchAll">${svg('refresh', 18)}Fetch all again</button>`) + `
+  <div class="row">
+    <section class="card" style="flex:1.6 1 560px;display:flex;flex-direction:column;gap:18px">
+      <form id="kbform" style="display:flex;flex-wrap:wrap;gap:10px"><label for="kburl" class="sr">Link to a principle, standard or guide</label>
+        <input id="kburl" class="field" type="url" placeholder="Paste a link to a web page, PDF or GitHub repo" style="flex:1 1 280px;border-radius:999px" required>
+        <button class="btn" type="submit">${svg('plus', 18)}Add source</button></form>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="h">${S.kb.length} sources</h2>
+        <div style="display:flex;gap:6px">${kinds.map(k => `<span class="tag"><span class="dot" style="background:${KC[k]}"></span>${k} ${S.kb.filter(x => x.kind === k).length}</span>`).join('')}</div></div>
+      <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
+      ${S.kb.map(k => `<li class="inner srcrow"><span class="kind" style="color:${KC[k.kind]}">${k.kind}</span>
+        <span style="min-width:0"><span style="display:block;font-weight:600;font-size:15px">${esc(k.title || k.url)}</span><span class="lbl" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k.by || '')} · <a href="#" data-act="ext" data-url="${esc(k.url)}">${esc(k.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</a>${k.chars ? ` · ${Math.round(k.chars / 1000)}k characters` : ''}</span>
+        ${k.status === 'error' ? `<span class="lbl" style="color:#b4232a;display:block">${esc(k.error)}</span>` : ''}</span>
+        ${statusTag(k)}
+        <span style="display:flex;gap:6px">${k.status === 'ready' ? `<button class="icobtn" data-act="kbPreview" data-id="${k.id}" aria-label="Show the cached text of ${esc(k.title)}">${svg('eye', 18)}</button>` : ''}<button class="icobtn" data-act="kbFetch" data-id="${k.id}" aria-label="Fetch ${esc(k.title)} again">${svg('refresh', 18)}</button><button class="icobtn" data-act="kbRemove" data-id="${k.id}" aria-label="Remove ${esc(k.title)}">${svg('trash', 18)}</button></span>
+        ${S.kbOpen[k.id] ? `<div class="preview">${esc(S.kbOpen[k.id])}…</div>` : ''}</li>`).join('')}
+      </ul>
+    </section>
+    <aside class="card" style="flex:1 1 320px;display:flex;flex-direction:column;gap:16px">
+      <h2 class="disp" style="margin:0;font-size:20px">How sources are used</h2>
+      <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;line-height:1.55;color:#2a2e35">
+        <li>The app downloads each link once and keeps the readable text: web pages without menus and footers, PDFs page by page, GitHub repos by their README.</li>
+        <li>The text is cached on this computer and refreshed only when you ask.</li>
+        <li>For each review, the passages that match the page's problems are sent with the screenshots and findings.</li>
+        <li>Claude must name the source behind each recommendation. Advice that matches no source is labelled “General practice”.</li>
+      </ol>
+      <div class="inner" style="padding:16px 18px;font-size:13px"><b style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span class="dot" style="background:#c76b00"></span>Large documents</b><span class="mut">Standards like EN 301 549 are long. Only the passages relevant to each review are sent, which keeps the cost of a review down.</span></div>
+    </aside>
+  </div>`;
+  $('#kbform').addEventListener('submit', async e => {
+    e.preventDefault();
+    await guard(async () => { const s = await window.ds.kb.add($('#kburl').value.trim()); S.kb = await window.ds.kb.list(); renderKnowledge(); await fetchSource(s.id); });
+  });
+}
+async function fetchSource(id) {
+  S.kb = S.kb.map(k => k.id === id ? { ...k, status: 'fetching' } : k);
+  if (S.screen === 'knowledge') renderKnowledge();
+  await window.ds.kb.fetch(id).catch(() => { });
+  S.kb = await window.ds.kb.list();
+  if (S.screen === 'knowledge') renderKnowledge();
+}
+async function fetchAll(onlyMissing) {
+  for (const k of S.kb.slice()) if (!onlyMissing || k.status === 'new') await fetchSource(k.id);
+}
+
+// ---------------- settings ----------------
+function renderSettings() {
+  const s = S.settings, sec = S.secrets, P = S.info.providers;
+  const keyField = (name, label, ph, type = 'password') => `<div><label class="lbl" for="k-${name}">${label}${sec[name] ? ` · saved (${esc(sec[name])})` : ''}</label><div class="keyrow"><input class="field" id="k-${name}" type="${type}" placeholder="${sec[name] ? 'Saved. Type to replace' : esc(ph)}" autocomplete="off" spellcheck="false"><button class="ghost" data-act="saveKey" data-name="${name}">Save</button></div></div>`;
+  const textField = (path, label, val, ph) => `<div><label class="lbl" for="t-${path}">${label}</label><input class="field" id="t-${path}" data-setting="${path}" value="${esc(val || '')}" placeholder="${esc(ph || '')}" spellcheck="false"></div>`;
+  const model = p => `<div><label class="lbl" for="m-${p}">Model${p === 'foundry' ? ' (deployment name)' : ''}</label><input class="field" id="m-${p}" list="ml-${p}" data-model="${p}" value="${esc(s.models[p] || '')}" spellcheck="false"><datalist id="ml-${p}">${P[p].models.map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>`;
+  const use = p => s.provider === p ? '<span class="tag" style="background:#0a64f0;color:#fff">In use</span>' : `<button class="pill sm" data-act="useProvider" data-p="${p}">Use this</button>`;
+  const card = (p, sub, body) => `<article class="inner prov ${s.provider === p ? 'on' : ''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h3 style="margin:0;font-size:16px">${esc(P[p].label)}</h3><p class="mut" style="margin:4px 0 0;font-size:13px">${sub}</p></div>${use(p)}</div>${body}</article>`;
+  view.innerHTML = header('Settings', 'AI providers, scan defaults and browser sign-ins.', '') + `
+  <section class="card">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;margin-bottom:18px"><h2 class="h">AI provider</h2>
+      <span class="lbl" style="display:flex;gap:8px;align-items:center">${svg('lock', 16)}${S.info.secureStorage ? 'Keys are encrypted on this computer with the system keychain.' : 'Secure storage is not available on this computer, so keys cannot be saved.'}</span></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+      ${card('anthropic', 'Create a key at <a href="#" data-act="ext" data-url="https://console.anthropic.com/settings/keys">console.anthropic.com</a>. You pay per review.', keyField('anthropic.apiKey', 'API key', 'sk-ant-…') + model('anthropic'))}
+      ${card('bedrock', 'Uses your AWS account and its Claude access. Leave the keys empty to use your AWS profile or SSO sign-in.', textField('bedrock.region', 'Region', s.bedrock.region, 'us-east-1') + keyField('bedrock.accessKeyId', 'Access key ID', 'AKIA…', 'text') + keyField('bedrock.secretAccessKey', 'Secret access key', '') + model('bedrock'))}
+      ${card('vertex', 'Uses a Google Cloud project with Claude enabled. Without a key file, your gcloud application-default login is used.', textField('vertex.projectId', 'Project ID', s.vertex.projectId, 'my-project') + textField('vertex.region', 'Region', s.vertex.region, 'global') + `<div><span class="lbl">Service account key${sec['vertex.serviceAccount'] ? ' · saved' : ''}</span><div class="keyrow"><button class="ghost" data-act="pickSA">${svg('file', 18)}Choose JSON file</button>${sec['vertex.serviceAccount'] ? `<button class="ghost danger" data-act="clearKey" data-name="vertex.serviceAccount">Remove</button>` : ''}</div></div>` + model('vertex'))}
+      ${card('foundry', 'Uses a Claude deployment in your Microsoft Foundry resource.', textField('foundry.resource', 'Resource name (or full endpoint URL)', s.foundry.resource, 'my-resource') + keyField('foundry.apiKey', 'API key', '') + model('foundry'))}
+      ${card('copy', 'No key. The app builds the report and screenshots for you to paste into a Claude chat.', '')}
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px">
+      ${s.provider !== 'copy' ? `<button class="ghost" data-act="testAI">${svg('check', 18)}Test connection</button>` : ''}
+      <p class="mut" style="margin:0;font-size:13px">Claude.ai accounts can't be used by other apps, so reviews run on an API key or your cloud provider.</p>
+    </div>
+  </section>
+  <div class="row">
+    <section class="card" style="flex:1 1 420px;display:flex;flex-direction:column;gap:18px">
+      <h2 class="h">Scan defaults</h2>
+      <div><span class="lbl">Screen sizes</span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${Object.entries(S.info.devices).map(([k, d]) => `<button class="pill ${s.devices.includes(k) ? 'on' : ''}" data-act="toggleDevice" data-dev="${k}" aria-pressed="${s.devices.includes(k)}">${svg(k, 16)}${esc(d.label)} ${d.width}</button>`).join('')}</div></div>
+      <div><label class="lbl" for="crawl">Pages to crawl on the same site</label><input id="crawl" class="field" type="number" min="1" max="500" value="${s.crawlLimit}" style="width:120px"></div>
+      <div><span class="lbl">Full-page screenshots</span><div style="display:flex;gap:8px;margin-top:6px"><button class="pill ${s.fullPage ? 'on' : ''}" data-act="fullPage" data-v="1">On</button><button class="pill ${!s.fullPage ? 'on' : ''}" data-act="fullPage" data-v="0">Off</button></div></div>
+    </section>
+    <section class="card" style="flex:1 1 420px;display:flex;flex-direction:column;gap:14px">
+      <h2 class="h">Browser sign-ins</h2>
+      <p class="mut" style="margin:0">Sign in to staging sites or dashboards once. The scanner keeps the session and uses it for later scans and the live preview.</p>
+      ${s.signins.map(h => `<div class="inner" style="padding:12px 16px;display:flex;justify-content:space-between"><span style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:#0f9488"></span>${esc(h)}</span><span class="lbl">signed in</span></div>`).join('')}
+      <form id="signform" style="display:flex;gap:8px;flex-wrap:wrap"><label class="sr" for="signurl">Site to sign in to</label><input id="signurl" class="field" placeholder="https://staging.example.com/login" style="flex:1 1 220px"><button class="btn" type="submit">${svg('lock', 18)}Sign in to a site</button></form>
+      ${s.signins.length ? `<button class="ghost danger" data-act="clearSessions" style="align-self:flex-start">${svg('trash', 18)}Clear saved sign-ins</button>` : ''}
+    </section>
+  </div>`;
+  $$('[data-setting]').forEach(inp => inp.addEventListener('change', () => { const [grp, key] = inp.dataset.setting.split('.'); saveSettings({ [grp]: { ...S.settings[grp], [key]: inp.value.trim() } }); }));
+  $$('[data-model]').forEach(inp => inp.addEventListener('change', () => saveSettings({ models: { ...S.settings.models, [inp.dataset.model]: inp.value.trim() } })));
+  $('#crawl').addEventListener('change', e => saveSettings({ crawlLimit: +e.target.value }));
+  $('#signform').addEventListener('submit', async e => {
+    e.preventDefault();
+    const u = $('#signurl').value.trim(); if (!u) return;
+    await guard(async () => { toast('Sign in in the new window, then close it.'); const list = await window.ds.session.signIn(u); S.settings.signins = list; renderSettings(); });
+  });
+}
+async function saveSettings(patch) {
+  await guard(async () => { S.settings = await window.ds.settings.save(patch); });
+}
+
+// ---------------- reports ----------------
+function renderReports() {
+  const cur = S.data && S.data.scan;
+  const byExt = { css: ['CSS fixes', '#0a64f0'], md: ['Markdown', '#7c4dff'], html: ['HTML report', '#c76b00'] };
+  view.innerHTML = header('Reports', 'Export fixes as CSS, or share the findings and review as Markdown or an HTML report.', cur ? `<span class="tag">${esc(siteName(cur))}</span>
+    <button class="ghost" data-act="export" data-f="css">${svg('down', 18)}CSS</button><button class="ghost" data-act="export" data-f="md">${svg('down', 18)}Markdown</button><button class="btn" data-act="export" data-f="html">${svg('down', 18)}HTML report</button>` : '') + `
+  <section class="card">
+    <h2 class="h" style="margin-bottom:16px">Saved reports</h2>
+    ${S.reports.length ? `<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px">${S.reports.map(r => `<li class="inner" style="padding:14px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+      <span style="display:flex;gap:14px;align-items:center;min-width:0"><span class="kind" style="color:${(byExt[r.ext] || ['', '#5f6670'])[1]}">${esc(r.ext.toUpperCase())}</span><span style="min-width:0"><b style="display:block">${esc(r.file)}</b><span class="lbl">${esc((byExt[r.ext] || [r.ext])[0])} · ${fmt(r.at)} · ${Math.max(1, Math.round(r.size / 1024))} KB</span></span></span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="pill sm" data-act="repOpen" data-f="${esc(r.path)}">Open</button><button class="pill sm" data-act="repReveal" data-f="${esc(r.path)}">${svg('folder', 16)}Show in folder</button><button class="pill sm" data-act="repSave" data-f="${esc(r.path)}">${svg('down', 16)}Save a copy</button></span></li>`).join('')}</ul>`
+      : `<div class="empty">${cur ? 'Export the open scan with the buttons above.' : 'Open a scan, then export it here.'}</div>`}
+  </section>`;
+}
+
+// ---------------- one click handler for every screen ----------------
+const actions = {
+  nav: el => go(el.dataset.to),
+  ext: el => window.ds.openExternal(el.dataset.url),
+  toggleDevice: el => {
+    const d = el.dataset.dev; const set = new Set(S.settings.devices);
+    set.has(d) ? set.delete(d) : set.add(d);
+    if (!set.size) return toast('Keep at least one screen size.', true);
+    saveSettings({ devices: Object.keys(S.info.devices).filter(k => set.has(k)) }).then(render);
+  },
+  pickFiles: async () => { const paths = await window.ds.local.pick(); if (paths && paths.length) importAndScan(paths); },
+  cancelScan: () => S.running && window.ds.scan.cancel(S.running.id),
+  openScan: el => guard(() => openScan(el.dataset.site, el.dataset.id)),
+  device: el => { S.device = el.dataset.dev; S.selected = null; S.previews = {}; renderScan(); },
+  mode: el => { S.mode = el.dataset.mode; S.previews = {}; renderScan(); },
+  reloadLive: () => { if (wv) { S.previews = {}; wv.reload(); renderScanParts(); } else setupViewer(); },
+  cat: el => { S.cat = el.dataset.cat || null; renderScanParts(); S.mode === 'live' ? drawLiveMarks() : setupViewer(); },
+  filter: el => { S.filter = el.dataset.f; renderScanParts(); S.mode === 'live' ? drawLiveMarks() : setupViewer(); },
+  select: (el, e) => {
+    if (e.target.closest('[data-stop], button, textarea, a')) return;
+    S.selected = S.selected === el.dataset.key ? null : el.dataset.key;
+    renderScanParts(); if (S.selected) focusMark(S.selected);
+  },
+  preview: el => guard(() => togglePreview(el.dataset.key)),
+  status: el => guard(() => setStatus(el.dataset.key, el.dataset.st)),
+  askAI: el => askAI(el.dataset.key),
+  runReview: () => runReview(),
+  copyReport: el => guard(async () => {
+    const r = await window.ds.review.copy(S.current.site, S.current.id, S.reviewPage || S.page);
+    toast(`Report copied (${Math.round(r.chars / 1000)}k characters). Paste it into Claude and drag in the screenshots.`);
+    window.ds.openExternal('https://claude.ai/new');
+  }, el),
+  kbFetch: el => fetchSource(el.dataset.id),
+  kbFetchAll: () => fetchAll(false),
+  kbRemove: el => guard(async () => { if (!confirm('Remove this source?')) return; S.kb = await window.ds.kb.remove(el.dataset.id); renderKnowledge(); }),
+  kbPreview: el => guard(async () => { const id = el.dataset.id; if (S.kbOpen[id]) delete S.kbOpen[id]; else S.kbOpen[id] = await window.ds.kb.preview(id); renderKnowledge(); }),
+  useProvider: el => saveSettings({ provider: el.dataset.p }).then(renderSettings),
+  saveKey: el => guard(async () => {
+    const name = el.dataset.name, inp = $('#k-' + name.replace('.', '\\.'));
+    if (!inp.value.trim()) return toast('Type the key first.', true);
+    S.secrets = await window.ds.settings.setSecret(name, inp.value.trim());
+    toast('Saved and encrypted.'); renderSettings();
+  }, el),
+  clearKey: el => guard(async () => { S.secrets = await window.ds.settings.setSecret(el.dataset.name, ''); renderSettings(); }),
+  pickSA: () => guard(async () => { const r = await window.ds.settings.pickServiceAccount(); if (r) { S.secrets = r; toast('Service account saved and encrypted.'); renderSettings(); } }),
+  testAI: el => guard(async () => { const r = await window.ds.review.test(); toast(`Connected${r.model ? ' to ' + r.model : ''}.`); }, el),
+  fullPage: el => saveSettings({ fullPage: el.dataset.v === '1' }).then(renderSettings),
+  clearSessions: el => guard(async () => { if (!confirm('Sign out of every site the scanner is signed in to?')) return; await window.ds.session.clear(); S.settings.signins = []; renderSettings(); }, el),
+  export: el => guard(async () => { const f = await window.ds.report.exportScan(S.current.site, S.current.id, el.dataset.f); S.reports = await window.ds.report.list(); renderReports(); toast('Exported ' + f.split(/[\\/]/).pop()); }, el),
+  repOpen: el => window.ds.report.open(el.dataset.f),
+  repReveal: el => window.ds.report.reveal(el.dataset.f),
+  repSave: el => guard(async () => { const p = await window.ds.report.saveAs(el.dataset.f); if (p) toast('Saved.'); })
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (el) {
+    if (el.tagName === 'A') e.preventDefault();
+    actions[el.dataset.act] && actions[el.dataset.act](el, e);
+    return;
+  }
+  const nav = e.target.closest('[data-go]');
+  if (nav) go(nav.dataset.go);
+});
+window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { if (S.screen === 'scan') setupViewer(); }, 250); });
+
+// ---------------- start ----------------
+(async function start() {
+  try {
+    S.info = await window.ds.info();
+    document.body.classList.add(S.info.platform);
+    $$('.nav').forEach(b => { b.innerHTML = svg(b.dataset.go); });
+    const st = await window.ds.settings.get();
+    S.settings = st.settings; S.secrets = st.secrets;
+    [S.scans, S.kb, S.reports] = await Promise.all([window.ds.scan.list(), window.ds.kb.list(), window.ds.report.list()]);
+    go('home');
+    fetchAll(true); // first run: fetch the default knowledge sources in the background
+  } catch (e) { view.innerHTML = `<div class="err">The app could not start: ${esc(e.message)}</div>`; }
+
+  window.ds.scan.onProgress(p => {
+    if (!S.running || p.scanId !== S.running.id) return;
+    S.log.push(p.msg);
+    if (p.failed) { S.running = null; toast(p.msg, true); }
+    if (S.screen === 'home') renderHome();
+  });
+  window.ds.scan.onDone(async p => {
+    S.running = null;
+    S.scans = await window.ds.scan.list();
+    if (p.status === 'cancelled') toast('Scan stopped. The pages scanned so far are saved.');
+    await openScan(p.site, p.id).catch(e => toast(e.message, true));
+  });
+})();
