@@ -35,6 +35,17 @@ const S = {
   kb: [], kbOpen: {}, settings: null, secrets: {}, reports: [], fixBusy: null
 };
 
+const activity = [];
+function note(msg, kind) {
+  activity.unshift({ msg, kind: kind || 'info', at: new Date().toISOString() });
+  activity.length = Math.min(activity.length, 30);
+  const box = $('#activity');
+  if (box.hidden) $('#unread').hidden = false; else renderActivity();
+}
+function renderActivity() {
+  const col = { info: '#0a64f0', ok: '#0f9488', bad: '#e5484d' };
+  $('#activity').innerHTML = `<h2>Notifications</h2>${activity.length ? `<ul>${activity.map(x => `<li><span class="dot" style="background:${col[x.kind]}"></span><span>${esc(x.msg)}<br><span class="lbl">${fmt(x.at)}</span></span></li>`).join('')}</ul>` : '<p class="mut" style="margin:0">Nothing yet. Finished scans, reviews and fetched sources show up here.</p>'}`;
+}
 function toast(msg, bad) {
   const t = $('#toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = bad ? 'bad' : ''; }, bad ? 6000 : 2600);
@@ -437,7 +448,8 @@ async function runReview() {
   try {
     await window.ds.review.run(S.current.site, S.current.id, S.reviewPage || S.page);
     await reloadData();
-  } catch (e) { S.reviewErr = e.message; }
+    note(`AI review ready for ${siteName(S.data.scan)}${S.data.review ? ': UX score ' + S.data.review.overall_score : ''}.`, 'ok');
+  } catch (e) { S.reviewErr = e.message; note('AI review failed: ' + e.message, 'bad'); }
   S.reviewBusy = false;
   if (S.screen === 'review') renderReview();
 }
@@ -485,8 +497,9 @@ function renderKnowledge() {
 async function fetchSource(id) {
   S.kb = S.kb.map(k => k.id === id ? { ...k, status: 'fetching' } : k);
   if (S.screen === 'knowledge') renderKnowledge();
-  await window.ds.kb.fetch(id).catch(() => { });
+  const r = await window.ds.kb.fetch(id).catch(() => null);
   S.kb = await window.ds.kb.list();
+  if (r) note(r.status === 'ready' ? `Knowledge source cached: ${r.title}.` : `Couldn't read ${r.title || r.url}: ${r.error}`, r.status === 'ready' ? 'ok' : 'bad');
   if (S.screen === 'knowledge') renderKnowledge();
 }
 async function fetchAll(onlyMissing) {
@@ -608,7 +621,7 @@ const actions = {
   testAI: el => guard(async () => { const r = await window.ds.review.test(); toast(`Connected${r.model ? ' to ' + r.model : ''}.`); }, el),
   fullPage: el => saveSettings({ fullPage: el.dataset.v === '1' }).then(renderSettings),
   clearSessions: el => guard(async () => { if (!confirm('Sign out of every site the scanner is signed in to?')) return; await window.ds.session.clear(); S.settings.signins = []; renderSettings(); }, el),
-  export: el => guard(async () => { const f = await window.ds.report.exportScan(S.current.site, S.current.id, el.dataset.f); S.reports = await window.ds.report.list(); renderReports(); toast('Exported ' + f.split(/[\\/]/).pop()); }, el),
+  export: el => guard(async () => { const f = await window.ds.report.exportScan(S.current.site, S.current.id, el.dataset.f); S.reports = await window.ds.report.list(); renderReports(); toast('Exported ' + f.split(/[\\/]/).pop()); note('Exported ' + f.split(/[\\/]/).pop(), 'ok'); }, el),
   repOpen: el => window.ds.report.open(el.dataset.f),
   repReveal: el => window.ds.report.reveal(el.dataset.f),
   repSave: el => guard(async () => { const p = await window.ds.report.saveAs(el.dataset.f); if (p) toast('Saved.'); })
@@ -622,6 +635,9 @@ document.addEventListener('click', e => {
   }
   const nav = e.target.closest('[data-go]');
   if (nav) go(nav.dataset.go);
+  const bell = e.target.closest('#bell'), box = $('#activity');
+  if (bell) { box.hidden = !box.hidden; bell.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) { $('#unread').hidden = true; renderActivity(); } }
+  else if (!box.hidden && !e.target.closest('#activity')) { box.hidden = true; $('#bell').setAttribute('aria-expanded', 'false'); }
 });
 window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { if (S.screen === 'scan') setupViewer(); }, 250); });
 
@@ -630,7 +646,7 @@ window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz
   try {
     S.info = await window.ds.info();
     document.body.classList.add(S.info.platform);
-    $$('.nav').forEach(b => { b.innerHTML = svg(b.dataset.go); });
+    $$('.nav[data-go]').forEach(b => { b.innerHTML = svg(b.dataset.go); });
     const st = await window.ds.settings.get();
     S.settings = st.settings; S.secrets = st.secrets;
     [S.scans, S.kb, S.reports] = await Promise.all([window.ds.scan.list(), window.ds.kb.list(), window.ds.report.list()]);
@@ -641,13 +657,15 @@ window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz
   window.ds.scan.onProgress(p => {
     if (!S.running || p.scanId !== S.running.id) return;
     S.log.push(p.msg);
-    if (p.failed) { S.running = null; toast(p.msg, true); }
+    if (p.failed) { S.running = null; toast(p.msg, true); note(p.msg, 'bad'); }
     if (S.screen === 'home') renderHome();
   });
   window.ds.scan.onDone(async p => {
     S.running = null;
     S.scans = await window.ds.scan.list();
     if (p.status === 'cancelled') toast('Scan stopped. The pages scanned so far are saved.');
+    const done = S.scans.find(x => x.id === p.id);
+    note(done && done.summary ? `Scan of ${siteName(done)} finished: score ${done.summary.overall}, ${plural(done.summary.open, 'open mistake')}.` : `Scan ${p.status === 'cancelled' ? 'stopped' : 'finished'}.`, p.status === 'cancelled' ? 'info' : 'ok');
     await openScan(p.site, p.id).catch(e => toast(e.message, true));
   });
 })();
