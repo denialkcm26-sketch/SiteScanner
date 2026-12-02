@@ -1,8 +1,10 @@
 // App updates from GitHub Releases (the public SiteScanner repository).
 // check():    asks GitHub for the latest release and compares it with this version.
 // download(): saves the right installer for this computer to the Downloads folder, with progress.
-// install():  Windows runs the new installer and quits; Mac opens the .dmg so you can drag the new app in.
-// The Mac app isn't signed with an Apple Developer ID, so it can't replace itself silently.
+// install():  replaces the app and restarts it.
+//   Mac: the release's .zip holds the app. It is unpacked with ditto (keeps the signature), and a small
+//        script swaps it into place once SiteScanner has quit, then opens the new version.
+//   Windows: the installer runs silently into the same folder and starts the new version.
 const electron = () => require('electron'); // loaded when used, so the version helpers can be tested without Electron
 const fs = require('fs');
 const path = require('path');
@@ -32,7 +34,8 @@ function newer(a, b) {
 function pickAsset(assets, platform = process.platform, arch = process.arch) {
   const list = assets || [];
   if (platform === 'darwin') {
-    return list.find(a => a.name.endsWith(`-${arch}.dmg`)) || list.find(a => a.name.endsWith('.dmg')) || null;
+    // the .zip can be swapped in place; a .dmg (older releases) needs dragging by hand
+    return list.find(a => a.name.endsWith(`-${arch}.zip`)) || list.find(a => a.name.endsWith(`-${arch}.dmg`)) || list.find(a => a.name.endsWith('.dmg')) || null;
   }
   if (platform === 'win32') {
     return list.find(a => /\.exe$/i.test(a.name) && !/blockmap/i.test(a.name)) || null;
@@ -69,7 +72,7 @@ async function download() {
   const { app, net } = electron();
   if (!latest || !latest.available) throw new Error('There is no update to download. Check for updates first.');
   if (!latest.asset) throw new Error('This release has no installer for your computer. Open the release page instead.');
-  const dest = path.join(app.getPath('downloads'), latest.asset.name);
+  const dest = path.join(latest.asset.name.endsWith('.zip') ? app.getPath('temp') : app.getPath('downloads'), latest.asset.name);
   const tmp = dest + '.part';
   const res = await net.fetch(latest.asset.url, { redirect: 'follow' });
   if (!res.ok || !res.body) throw new Error(`The download failed (HTTP ${res.status}).`);
@@ -98,21 +101,81 @@ async function download() {
   return dest;
 }
 
+// Where this copy of SiteScanner lives (Mac): /Applications/SiteScanner.app
+function currentBundle() {
+  return path.resolve(process.execPath, '..', '..', '..');
+}
+
+// Can the running app be replaced in place? Not when it runs from the .dmg, from a read-only place,
+// or from macOS "App Translocation" (a quarantined app opened straight from Downloads).
+function canSwapInPlace() {
+  if (process.platform !== 'darwin') return { ok: true };
+  const bundle = currentBundle();
+  if (!bundle.endsWith('.app')) return { ok: false, why: 'SiteScanner is not running from an app bundle.' };
+  if (bundle.includes('/AppTranslocation/') || bundle.startsWith('/Volumes/')) return { ok: false, why: 'SiteScanner is running from the disk image or Downloads. Move it to Applications first.' };
+  try { fs.accessSync(path.dirname(bundle), fs.constants.W_OK); fs.accessSync(bundle, fs.constants.W_OK); }
+  catch (e) { return { ok: false, why: `SiteScanner can't write to ${path.dirname(bundle)}.` }; }
+  return { ok: true, bundle };
+}
+
+// The swap script (Mac). Waits for the app to quit, moves the old copy aside, copies the new one in,
+// puts the old one back if anything fails, then opens the app.
+const SWAP_SCRIPT = `#!/bin/bash
+PID="$1"; NEW="$2"; DEST="$3"; LOG="$4"
+exec >>"$LOG" 2>&1
+echo "$(date) updating $DEST from $NEW"
+for i in $(seq 1 150); do kill -0 "$PID" 2>/dev/null || break; sleep 0.2; done
+rm -rf "$DEST.updating-old"
+if mv "$DEST" "$DEST.updating-old" && /usr/bin/ditto "$NEW" "$DEST"; then
+  rm -rf "$DEST.updating-old"
+  /usr/bin/xattr -dr com.apple.quarantine "$DEST" 2>/dev/null
+  echo "$(date) done"
+else
+  echo "$(date) failed, restoring the old version"
+  rm -rf "$DEST"; mv "$DEST.updating-old" "$DEST"
+fi
+[ "$5" = "noopen" ] || /usr/bin/open "$DEST"
+`;
+
 async function install() {
   const { app, shell } = electron();
+  const { spawn, execFile } = require('child_process');
   if (!downloaded || !fs.existsSync(downloaded)) throw new Error('Download the update first.');
+
   if (process.platform === 'win32') {
-    // The installer asks where to install and replaces the old version; the app quits so files aren't in use.
-    await shell.openPath(downloaded);
-    setTimeout(() => app.quit(), 800);
-    return { action: 'installer' };
+    // Silent install into the same folder as before, then start the new version.
+    spawn(downloaded, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => app.quit(), 500);
+    return { action: 'restart' };
   }
-  if (process.platform === 'darwin') {
-    await shell.openPath(downloaded); // mounts the .dmg in Finder
-    return { action: 'dmg', file: downloaded };
+
+  if (process.platform === 'darwin' && downloaded.endsWith('.zip')) {
+    const where = canSwapInPlace();
+    const work = path.join(app.getPath('temp'), 'sitescanner-update');
+    fs.rmSync(work, { recursive: true, force: true });
+    fs.mkdirSync(work, { recursive: true });
+    await new Promise((resolve, reject) => execFile('/usr/bin/ditto', ['-x', '-k', downloaded, work], e => (e ? reject(new Error('Could not unpack the update: ' + e.message)) : resolve())));
+    const newApp = fs.readdirSync(work).find(n => n.endsWith('.app'));
+    if (!newApp) throw new Error('The update file has no app inside.');
+    const src = path.join(work, newApp);
+    if (!where.ok) {
+      // can't swap in place: show the new app so it can be dragged to Applications
+      shell.showItemInFolder(src);
+      return { action: 'manual', why: where.why, file: src };
+    }
+    const script = path.join(work, 'swap.sh');
+    fs.writeFileSync(script, SWAP_SCRIPT, { mode: 0o755 });
+    const log = path.join(app.getPath('logs'), 'update.log');
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    spawn('/bin/bash', [script, String(process.pid), src, where.bundle, log], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => app.quit(), 300);
+    return { action: 'restart' };
   }
+
+  // older releases on Mac (.dmg only), and Linux
+  if (process.platform === 'darwin') { await shell.openPath(downloaded); return { action: 'dmg', file: downloaded }; }
   shell.showItemInFolder(downloaded);
   return { action: 'folder', file: downloaded };
 }
 
-module.exports = { check, download, install, events, newer, pickAsset, repo, state: () => ({ latest, downloaded }) };
+module.exports = { check, download, install, events, newer, pickAsset, repo, canSwapInPlace, SWAP_SCRIPT, state: () => ({ latest, downloaded }) };

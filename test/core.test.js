@@ -99,6 +99,9 @@ test('updates: version compare and picking the right installer', () => {
   assert.ok(!newer('1.0.9', '1.1.0'));
   const assets = [{ name: 'SiteScanner-1.2.0-arm64.dmg' }, { name: 'SiteScanner-1.2.0-x64.dmg' }, { name: 'SiteScanner-1.2.0-x64.exe' }, { name: 'SiteScanner-1.2.0-x64.exe.blockmap' }, { name: 'latest.yml' }];
   assert.strictEqual(pickAsset(assets, 'darwin', 'arm64').name, 'SiteScanner-1.2.0-arm64.dmg');
+  const withZip = assets.concat([{ name: 'SiteScanner-1.2.0-arm64.zip' }, { name: 'SiteScanner-1.2.0-x64.zip' }]);
+  assert.strictEqual(pickAsset(withZip, 'darwin', 'arm64').name, 'SiteScanner-1.2.0-arm64.zip');
+  assert.strictEqual(pickAsset(withZip, 'darwin', 'x64').name, 'SiteScanner-1.2.0-x64.zip');
   assert.strictEqual(pickAsset(assets, 'darwin', 'x64').name, 'SiteScanner-1.2.0-x64.dmg');
   assert.strictEqual(pickAsset(assets, 'win32', 'x64').name, 'SiteScanner-1.2.0-x64.exe');
   assert.deepStrictEqual(repo(), { owner: 'denialkcm26-sketch', name: 'SiteScanner' });

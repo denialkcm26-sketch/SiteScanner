@@ -40,8 +40,8 @@ To publish a release, set the new version in package.json and push it, then eith
 - push a tag yourself: `git tag v1.2.0 && git push origin v1.2.0`.
 
 The **Build installers** workflow builds both installers and publishes them as a GitHub Release on this repository. The app checks that release when it starts (Settings → Updates → "Check for updates when the app opens") or when you press **Check now**. On **Download and install** it saves the right installer for the computer to Downloads, then:
-- **Windows** runs the new installer and closes the app;
-- **Mac** opens the new `.dmg`, and you drag SiteScanner into Applications to replace the old one. The Mac app isn't signed with an Apple Developer ID, so it can't replace itself silently.
+- **Windows** runs the new installer silently into the same folder and starts the new version;
+- **Mac** unpacks the new app from the release's `.zip`, swaps it in place once SiteScanner has quit and opens it again (from 1.1.2 on). This needs SiteScanner to be in a folder you can write to, such as Applications; otherwise it shows the new app in Finder to drag in.
 
 The updater only works while the repository is public, because it reads releases without a GitHub key.
 

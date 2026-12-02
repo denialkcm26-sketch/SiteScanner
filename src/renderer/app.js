@@ -594,12 +594,13 @@ function updateBox() {
     <div style="display:flex;align-items:center;gap:14px">${document.querySelector('.brand') ? document.querySelector('.brand').innerHTML.replace('width="46" height="46"', 'width="44" height="44"').replace(/id="([a-zA-Z]+)SB"/g, 'id="$1UP"').replace(/#([a-zA-Z]+)SB\)/g, '#$1UP)') : ''}<span><b style="display:block;font-size:15px">Version ${esc(r.version)} is available</b><span class="lbl">${r.publishedAt ? 'Released ' + fmt(r.publishedAt) : ''}${r.asset ? ' · ' + fmtBytes(r.asset.size) : ''}</span></span></div>
     ${r.notes ? `<div class="notes-md">${esc(r.notes)}</div>` : ''}
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      ${u.file ? `<button class="btn" style="height:44px" data-act="updInstall">${S.info.platform === 'darwin' ? 'Open the new version' : 'Install and restart'}</button>`
-        : `<button class="btn" style="height:44px" data-act="updDownload" ${u.downloading || !r.asset ? 'disabled' : ''}>${svg('down', 18)}${u.downloading ? 'Downloading…' : 'Download and install'}</button>`}
+      ${u.file ? `<button class="btn" style="height:44px" data-act="updInstall">${/\.dmg$/.test(u.file) ? 'Open the new version' : 'Install and restart'}</button>`
+        : `<button class="btn" style="height:44px" data-act="updDownload" ${u.downloading || !r.asset ? 'disabled' : ''}>${svg('down', 18)}${u.downloading ? 'Downloading…' : (r.asset && /\.dmg$/.test(r.asset.name) ? 'Download' : 'Update and restart')}</button>`}
       <button class="ghost" data-act="ext" data-url="${esc(r.url)}">Release notes</button>
     </div>
     ${u.downloading || u.file ? `<div style="height:6px;border-radius:6px;background:rgba(10,100,240,.15)"><div style="height:6px;width:${u.file ? 100 : pct || 2}%;border-radius:6px;background:#0a64f0;transition:width .2s"></div></div>` : ''}
-    ${u.file && S.info.platform === 'darwin' ? '<p class="lbl" style="margin:0">The new version opens in Finder. Drag SiteScanner into Applications, replace the old one, then open it.</p>' : ''}
+    ${u.file && /\.dmg$/.test(u.file) ? '<p class="lbl" style="margin:0">This release can only be installed by hand: drag SiteScanner from the window that opens into Applications.</p>' : ''}
+    ${u.file && !/\.dmg$/.test(u.file) ? '<p class="lbl" style="margin:0">SiteScanner will close, update itself and open again. Your scans and settings are kept.</p>' : ''}
   </div>`;
 }
 function settingsMore() {
@@ -738,11 +739,21 @@ const actions = {
   },
   updDownload: async () => {
     S.update = { ...S.update, downloading: true, progress: null, error: '' }; renderSettingsOnly();
-    try { const f = await window.ds.update.download(); S.update = { ...S.update, downloading: false, file: f }; note('Update downloaded: ' + f.split(/[\\/]/).pop(), 'ok'); }
+    try {
+      const f = await window.ds.update.download();
+      S.update = { ...S.update, downloading: false, file: f };
+      note('Update downloaded: ' + f.split(/[\\/]/).pop(), 'ok');
+      if (!/\.dmg$/.test(f)) { renderSettingsOnly(); return actions.updInstall(document.querySelector('[data-act=updInstall]')); }
+    }
     catch (e) { S.update = { ...S.update, downloading: false }; toast(e.message, true); }
     if (S.screen === 'settings') renderSettingsOnly();
   },
-  updInstall: el => guard(async () => { const r = await window.ds.update.install(); if (r.action === 'dmg') toast('Drag SiteScanner into Applications to replace the old version.'); }, el),
+  updInstall: el => guard(async () => {
+    const r = await window.ds.update.install();
+    if (r.action === 'restart') toast('Installing the update. SiteScanner will open again in a moment.');
+    else if (r.action === 'manual') toast(r.why + ' The new version is shown in Finder: drag it into Applications.', true);
+    else if (r.action === 'dmg') toast('Drag SiteScanner into Applications to replace the old version.');
+  }, el),
   storageOpen: () => window.ds.storage.open(),
   storageClear: el => guard(async () => {
     const what = el.dataset.what;
