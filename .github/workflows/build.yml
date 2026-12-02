@@ -2,15 +2,22 @@ name: Build installers
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Which installers to build
+        type: choice
+        options: [all, mac, windows]
+        default: all
   push:
     tags: ['v*']
 
 jobs:
-  build:
-    strategy:
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  mac:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform != 'windows' }}
+    # Intel Mac runners are usually free sooner than the Apple Silicon ones, and electron-builder
+    # still makes the .dmg for both Apple Silicon and Intel Macs (see "mac.target" in package.json).
+    runs-on: macos-15-intel
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,18 +25,29 @@ jobs:
           node-version: 22
       - run: npm ci || npm install
       - run: npm test
-      - name: Build (Mac)
-        if: runner.os == 'macOS'
-        run: npx electron-builder --mac --publish never
+      - run: npx electron-builder --mac --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-      - name: Build (Windows)
-        if: runner.os == 'Windows'
-        run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: sitescanner-${{ runner.os }}
-          path: |
-            dist/*.dmg
-            dist/*.exe
+          name: sitescanner-mac
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  windows:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform != 'mac' }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install
+      - run: npm test
+      - run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sitescanner-windows
+          path: dist/*.exe
           if-no-files-found: error

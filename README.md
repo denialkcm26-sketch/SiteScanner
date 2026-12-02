@@ -25,7 +25,7 @@ npm run dist     # builds the installers into dist/
 | Windows | Windows installer (`.exe`). Apple only allows a Mac `.dmg` to be built on a Mac. |
 | Linux | Windows installer and a Linux AppImage |
 
-**Both installers from any machine:** push the repository to GitHub and run the **Build installers** workflow (Actions tab, or push a tag like `v1.0.0`). It builds the `.dmg` on a GitHub Mac runner and the `.exe` on a Windows runner, and attaches both to the run.
+**Both installers from any machine:** push the repository to GitHub and run the **Build installers** workflow (Actions tab, or push a tag like `v1.0.0`). It builds the `.dmg` on a GitHub Mac runner (Intel, which still builds for Apple Silicon too) and the `.exe` on a Windows runner, and attaches both to the run. When you start it by hand you can pick all, mac or windows.
 
 Building Windows on a Mac usually works out of the box. If electron-builder asks for Wine, install it (`brew install --cask wine-stable`) or use the GitHub workflow.
 
