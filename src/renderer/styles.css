@@ -21,7 +21,8 @@ body.darwin .app { display: flex; gap: 26px; height: calc(100vh - 40px); margin:
 .nav:hover { color: #0a64f0; }
 .nav.on { background: #111316; color: #fff; box-shadow: 0 8px 20px rgba(17,19,22,.22); }
 .nav.on:hover { color: #fff; }
-.nav.logo { cursor: default; color: #111316; }
+.brand { width: 46px; height: 46px; flex: none; filter: drop-shadow(0 6px 12px rgba(20,30,50,.25)); }
+.brand svg { display: block; }
 #view { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 4px 6px 40px 2px; outline: 0; }
 
 /* building blocks */
