@@ -1,0 +1,12 @@
+body { margin: 0; font-family: sans-serif; }
+.drawer { position: fixed; left: -320px; top: 0; width: 300px; height: 100vh; }
+.drawer a { font-size: 9px; color: #eee; }
+header { padding: 20px; }
+header a { font-size: 13px; }
+.hero { padding: 60px 40px; }
+.hero p { max-width: 1200px; font-size: 20px; line-height: 1.5; }
+.btn { display: inline-block; background: #0a64f0; color: #fff; padding: 4px 10px; }
+.low { color: #bbb; }
+.card { background: #f2f2f2; border-radius: 12px; width: 300px; height: 120px; margin: 20px; }
+.tiny { font-size: 9px; }
+.wide { width: 600px; background: #eee; }

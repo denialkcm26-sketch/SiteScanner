@@ -1,0 +1,79 @@
+// End-to-end check of real scans, run inside Electron:  SITESCANNER_E2E=1 npx electron .
+// 1. a small local test site over HTTP (two pages, planted mistakes, one broken link)
+// 2. the same site imported as a .zip (the "scan files" path, served through dslocal://)
+// 3. a real public site (https://example.com), unless SITESCANNER_E2E_OFFLINE is set
+// Exits 0 when everything passed, 1 otherwise. Output goes to the console (CI log).
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const SITE = path.join(__dirname, '..', 'fixtures', 'site');
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.png': 'image/png' };
+
+function serve() {
+  return new Promise(resolve => {
+    const srv = http.createServer((req, res) => {
+      const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      const file = path.join(SITE, p === '/' ? 'index.html' : p);
+      if (!file.startsWith(SITE) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404, { 'content-type': 'text/html' }); return res.end('<h1>Not found</h1>'); }
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+      fs.createReadStream(file).pipe(res);
+    });
+    srv.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+}
+
+module.exports = async function run({ Scan, local, store, applyDecisions, score }) {
+  const failures = [];
+  const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) failures.push(msg); };
+
+  async function scan(opts, label) {
+    const started = Date.now();
+    const s = new Scan(opts);
+    s.on('progress', p => console.log(`  [${label}] ${p.msg}`));
+    const result = await Promise.race([s.run(), new Promise((_, rej) => setTimeout(() => rej(new Error('scan did not finish within 6 minutes')), 360000))]);
+    const issues = applyDecisions(result.issues, {});
+    const sum = score(issues, result.pages);
+    const kinds = [...new Set(issues.map(i => i.kind))].sort();
+    console.log(`  [${label}] ${result.pages.length} pages, ${issues.length} issues in ${Math.round((Date.now() - started) / 1000)}s: ${kinds.join(', ')}`);
+    return { result, issues, kinds, sum };
+  }
+
+  const srv = await serve();
+  const base = `http://127.0.0.1:${srv.address().port}/`;
+  try {
+    // 1. HTTP site
+    const a = await scan({ url: base, limit: 5, devices: ['desktop', 'ipad', 'phone'] }, 'http');
+    check(a.result.status === 'done', 'local site scan finished');
+    check(a.result.pages.length === 2, `crawled both pages (got ${a.result.pages.length})`);
+    for (const k of ['contrast', 'hero-lines', 'tap-target', 'broken-image', 'broken-link', 'empty-box', 'tiny-text']) check(a.kinds.includes(k), `found ${k}`);
+    check(!a.issues.some(i => /closed menu/i.test(i.text || '')), 'skipped the hidden menu');
+    const shots = a.result.pages.flatMap(p => Object.values(p.shots));
+    check(shots.length === 6, `6 screenshots (got ${shots.length})`);
+    check(shots.every(s => fs.statSync(path.join(store.scanDir(a.result.site, a.result.id), s)).size > 3000), 'screenshots are real images');
+    check(a.sum.overall > 0 && a.sum.overall < 100, `score is ${a.sum.overall}`);
+
+    // 2. the same site as a zip of web files
+    const AdmZip = require('adm-zip');
+    const zipPath = path.join(os.tmpdir(), 'sitescanner-e2e-site.zip');
+    const zip = new AdmZip(); zip.addLocalFolder(SITE, 'my-site'); zip.writeZip(zipPath);
+    const imp = local.importFiles([zipPath]);
+    check(imp.pages === 2, `zip import found 2 pages (got ${imp.pages})`);
+    const b = await scan({ url: imp.entry, seeds: imp.seeds, label: imp.label, limit: imp.pages, devices: ['desktop', 'phone'] }, 'zip');
+    check(b.result.pages.length === 2, `scanned both pages from the zip (got ${b.result.pages.length})`);
+    check(b.kinds.includes('contrast') && b.kinds.includes('broken-link'), 'zip scan found contrast and the broken link');
+
+    // 3. a real site on the internet
+    if (!process.env.SITESCANNER_E2E_OFFLINE) {
+      const c = await scan({ url: 'https://example.com', limit: 1, devices: ['desktop', 'phone'] }, 'example.com');
+      check(c.result.status === 'done' && c.result.pages.length === 1 && Object.keys(c.result.pages[0].shots).length === 2, 'scanned example.com with screenshots');
+    }
+  } catch (e) {
+    check(false, 'unexpected error: ' + (e.stack || e));
+  } finally {
+    srv.close();
+  }
+  console.log(failures.length ? `\n${failures.length} check(s) failed.` : '\nAll end-to-end checks passed.');
+  return failures.length ? 1 : 0;
+};

@@ -15,6 +15,11 @@ const SKIP_EXT = /\.(pdf|zip|rar|7z|gz|dmg|exe|msi|pkg|jpg|jpeg|png|gif|webp|avi
 const TRACKING = /^(utm_|fbclid$|gclid$|mc_|_hs|ref$|ref_src$)/i;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Rejects if a step takes too long, so a stuck page becomes an error you can see instead of a frozen scan.
+function withTimeout(promise, ms, message) {
+  let t;
+  return Promise.race([promise, new Promise((_, reject) => { t = setTimeout(() => reject(new Error(message)), ms); })]).finally(() => clearTimeout(t));
+}
 const sameSite = (a, b) => a.hostname.replace(/^www\./, '') === b.hostname.replace(/^www\./, '');
 
 function normalise(href, base) {
@@ -57,18 +62,36 @@ class Scan extends EventEmitter {
       pages: [], issues: [], errors: []
     };
     store.saveScan(scan);
+    this.log('Opening the scanner browser…');
+    // A real (but invisible) window: hidden windows can stop painting, which stalls screenshots and
+    // pages that wait for animation frames. It sits off-screen, fully transparent and out of the taskbar.
     this.win = new BrowserWindow({
-      show: false, width: 1440, height: 900, paintWhenInitiallyHidden: true,
-      webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, backgroundThrottling: false, offscreen: false }
+      show: false, x: -32000, y: -32000, width: 1440, height: 900, frame: false, skipTaskbar: true, focusable: false,
+      enableLargerThanScreen: true, paintWhenInitiallyHidden: true, hasShadow: false,
+      webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, backgroundThrottling: false }
     });
+    this.win.setOpacity(0);
+    this.win.setIgnoreMouseEvents(true);
+    this.win.showInactive();
     const wc = this.win.webContents;
     wc.setAudioMuted(true);
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     wc.on('will-prevent-unload', e => e.preventDefault());
+    wc.on('render-process-gone', (_e, d) => this.log(`The page's browser process stopped (${d.reason}).`, { error: true }));
+    // Give the window a document before talking to it: DevTools commands sent to an empty
+    // window can wait forever, which left scans stuck on "Starting…".
     const dbg = wc.debugger;
-    dbg.attach('1.3');
-    this.cdp = (m, p) => dbg.sendCommand(m, p || {});
-    await this.cdp('Page.enable');
+    try {
+      await withTimeout(wc.loadURL('about:blank'), 15000, 'The scanner browser did not start.');
+      dbg.attach('1.3');
+      this.cdp = (m, p) => withTimeout(dbg.sendCommand(m, p || {}), 30000, `The browser did not answer (${m}).`);
+      await this.cdp('Page.enable');
+    } catch (e) {
+      scan.status = 'failed'; scan.errors.push({ url: this.url, device: 'all', error: String(e.message || e) }); store.saveScan(scan);
+      this.win.destroy();
+      throw e;
+    }
+    this.log('Scanner browser ready.');
 
     const start = new URL(this.url);
     const queue = [this.url, ...this.seeds.filter(u => u !== this.url)], seen = new Set(queue);
@@ -83,7 +106,13 @@ class Scan extends EventEmitter {
           if (this.cancelled) break;
           this.log(`Page ${idx} of up to ${this.limit} · ${DEVICES[dev].label} · ${page.path}`, { page: idx, device: dev });
           try {
-            const r = await this.scanOne(url, dev, `${String(idx).padStart(3, '0')}-${dev}.png`);
+            const r = await withTimeout(this.scanOne(url, dev, `${String(idx).padStart(3, '0')}-${dev}.png`), 180000, 'Checking this page took more than 3 minutes, so it was skipped.');
+            if (r.status >= 400) {
+              // a missing page: not scanned as a page; links pointing to it are reported as broken links
+              scan.errors.push({ url, device: 'all', error: `The page answered with HTTP ${r.status}.` });
+              page.skip = true;
+              break;
+            }
             page.title = page.title || r.title;
             page.status = page.status || r.status;
             page.finalUrl = r.finalUrl;
@@ -105,7 +134,7 @@ class Scan extends EventEmitter {
             this.log(`Could not scan ${page.path} at ${DEVICES[dev].label}: ${e.message || e}`, { error: true });
           }
         }
-        if (page.status && page.status >= 400) scan.errors.push({ url, device: 'all', error: `The page answered with HTTP ${page.status}.` });
+        if (page.skip) continue;
         scan.pages.push(page);
         scan.issues.push(...mergeFindings(page.path, findings));
         store.saveScan(scan);
@@ -126,18 +155,23 @@ class Scan extends EventEmitter {
     const wc = this.win.webContents;
     let status = null, finalUrl = url;
     const onNav = (e, u, code) => { status = code; finalUrl = u; };
+    let domReady = false;
+    const onDom = () => { domReady = true; };
     wc.on('did-navigate', onNav);
+    wc.on('dom-ready', onDom);
     try {
-      await Promise.race([
-        wc.loadURL(url).catch(e => { if (!/ERR_ABORTED/.test(String(e))) throw e; }),
-        sleep(45000).then(() => { throw new Error('The page took longer than 45 seconds to load.'); })
-      ]);
-    } finally { wc.removeListener('did-navigate', onNav); }
+      await withTimeout(wc.loadURL(url).catch(e => { if (!/ERR_ABORTED/.test(String(e))) throw e; }), 45000, 'The page took longer than 45 seconds to load.');
+    } catch (e) {
+      // Some sites never finish loading (live chat, ads, streaming). If the page itself is there, check what has loaded.
+      if (!domReady) throw e;
+      wc.stop();
+      this.log('The page was still loading after 45 seconds, so the scan checks what had loaded by then.');
+    } finally { wc.removeListener('did-navigate', onNav); wc.removeListener('dom-ready', onDom); }
     // let web fonts, images and late scripts settle
-    await wc.executeJavaScript(`Promise.race([
+    await withTimeout(wc.executeJavaScript(`Promise.race([
       Promise.all([document.fonts ? document.fonts.ready : 0,
         ...[...document.images].filter(i => !i.complete && i.loading !== 'lazy').map(i => new Promise(r => { i.onload = i.onerror = r; }))]),
-      new Promise(r => setTimeout(r, 6000))]).then(() => true)`);
+      new Promise(r => setTimeout(r, 6000))]).then(() => true)`), 15000, 'The page stopped responding after it loaded.').catch(() => {});
     await sleep(800);
     return { status, finalUrl };
   }
@@ -149,7 +183,7 @@ class Scan extends EventEmitter {
     await this.cdp('Emulation.setTouchEmulationEnabled', { enabled: d.mobile, maxTouchPoints: d.mobile ? 5 : 1 });
     wc.setUserAgent(d.ua || session.fromPartition(PARTITION).getUserAgent());
     const { status, finalUrl } = await this.load(url);
-    const js = s => wc.executeJavaScript(s, true);
+    const js = (code, ms = 30000) => withTimeout(wc.executeJavaScript(code, true), ms, 'The page stopped responding while it was being checked.');
     await js(CHECKS);
 
     // scroll through the page: on-screen checks at each step, and lazy content gets loaded
@@ -163,7 +197,7 @@ class Scan extends EventEmitter {
     }
     await js('window.scrollTo(0, 0)');
     await sleep(500);
-    findings.push(...await js(`DSScan.statics(${JSON.stringify(dev)})`));
+    findings.push(...await js(`DSScan.statics(${JSON.stringify(dev)})`, 90000));
     const links = await js('DSScan.links()');
     const outline = await js('DSScan.outline()');
     const title = await js('document.title');
@@ -242,4 +276,4 @@ async function clearSessions() {
   await ses.clearCache();
 }
 
-module.exports = { Scan, openSignIn, clearSessions, PARTITION, normalise, pagePath };
+module.exports = { withTimeout, Scan, openSignIn, clearSessions, PARTITION, normalise, pagePath };

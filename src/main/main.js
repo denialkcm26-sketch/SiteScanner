@@ -55,6 +55,7 @@ app.whenReady().then(() => {
   };
   protocol.handle('dslocal', serveLocal);
   session.fromPartition(PARTITION).protocol.handle('dslocal', serveLocal);
+  if (process.env.SITESCANNER_E2E) return require('../../test/e2e/run.js')({ Scan, local, store, applyDecisions, score }).then(code => app.exit(code), e => { console.error(e); app.exit(1); });
   createWindow();
   // check for a new version a few seconds after start, if that's switched on
   setTimeout(() => { if (store.getSettings().autoUpdate) checkForUpdate(false); }, 6000);
