@@ -61,7 +61,7 @@ app.whenReady().then(() => {
   setTimeout(() => { if (store.getSettings().autoUpdate) checkForUpdate(false); }, 6000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('window-all-closed', () => { if (process.platform !== 'darwin' && !process.env.SITESCANNER_E2E) app.quit(); });
 
 // The live page preview is a <webview> on the scanner's session; lock it down.
 app.on('web-contents-created', (_e, contents) => {

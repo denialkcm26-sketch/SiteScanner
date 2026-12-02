@@ -27,7 +27,7 @@ function normalise(href, base) {
   if (!/^(https?|dslocal):$/.test(u.protocol)) return null;
   u.hash = '';
   for (const k of [...u.searchParams.keys()]) if (TRACKING.test(k)) u.searchParams.delete(k);
-  if (u.pathname !== '/' && u.pathname.endsWith('/')) u.pathname = u.pathname.replace(/\/+$/, '');
+  u.pathname = u.pathname.replace(/\/index\.html?$/i, '/'); // /index.html and / are the same page
   return u.href;
 }
 const pagePath = u => { const x = new URL(u); return (x.pathname || '/') + (x.search || ''); };
