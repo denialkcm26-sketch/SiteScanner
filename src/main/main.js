@@ -37,6 +37,11 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // Present a plain Chrome browser to websites. The default user agent includes "Electron" and the app
+  // name, which bot protection (Cloudflare, Akamai) blocks with HTTP 403 before the page can be scanned.
+  const ua = session.defaultSession.getUserAgent().replace(/\s(Electron|SiteScanner|sitescanner)\/\S+/g, '');
+  app.userAgentFallback = ua;
+  for (const s of [session.defaultSession, session.fromPartition(PARTITION), session.fromPartition('knowledge')]) s.setUserAgent(ua);
   store.init(app.getPath('userData'));
   nativeTheme.themeSource = store.getSettings().theme || 'light';
   knowledge.list(); // seeds the default sources on first run

@@ -109,7 +109,11 @@ class Scan extends EventEmitter {
             const r = await withTimeout(this.scanOne(url, dev, `${String(idx).padStart(3, '0')}-${dev}.png`), 180000, 'Checking this page took more than 3 minutes, so it was skipped.');
             if (r.status >= 400) {
               // a missing page: not scanned as a page; links pointing to it are reported as broken links
-              scan.errors.push({ url, device: 'all', error: `The page answered with HTTP ${r.status}.` });
+              const blocked = [401, 403, 429, 503].includes(r.status);
+              scan.errors.push({ url, device: 'all', error: blocked
+                ? `The site blocked the scanner (HTTP ${r.status}). Sites with bot protection or a login need a one-time visit first: Settings → Browser sign-ins → Sign in to a site, open this address, pass any check or sign in, then close the window and scan again.`
+                : `The page answered with HTTP ${r.status}.` });
+              if (blocked && scan.pages.length === 0) this.log(`The site blocked the scanner (HTTP ${r.status}). See Settings → Browser sign-ins.`, { error: true });
               page.skip = true;
               break;
             }
@@ -182,7 +186,7 @@ class Scan extends EventEmitter {
     const wc = this.win.webContents;
     await this.cdp('Emulation.setDeviceMetricsOverride', { width: d.width, height: d.height, deviceScaleFactor: 1, mobile: d.mobile });
     await this.cdp('Emulation.setTouchEmulationEnabled', { enabled: d.mobile, maxTouchPoints: d.mobile ? 5 : 1 });
-    wc.setUserAgent(d.ua || session.fromPartition(PARTITION).getUserAgent());
+    wc.setUserAgent(d.ua || session.fromPartition(PARTITION).getUserAgent().replace(/\s(Electron|SiteScanner|sitescanner)\/\S+/g, ''));
     const { status, finalUrl } = await this.load(url);
     const js = (code, ms = 30000) => withTimeout(wc.executeJavaScript(code, true), ms, 'The page stopped responding while it was being checked.');
     await js(CHECKS);

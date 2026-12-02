@@ -30,7 +30,7 @@ const LEVEL = { high: '#e5484d', medium: '#c76b00', low: '#0f9488' };
 
 const S = {
   info: null, screen: 'home', scans: [], current: null, data: null,
-  filter: 'open', cat: null, page: null, device: null, mode: 'live', selected: null, previews: {},
+  filter: 'open', cat: null, page: null, device: null, mode: 'shot', selected: null, previews: {}, pendingPreview: null,
   running: null, log: [], reviewBusy: false, reviewErr: '', reviewPage: null,
   kb: [], kbOpen: {}, settings: null, secrets: {}, reports: [], fixBusy: null
 };
@@ -201,6 +201,12 @@ function visibleIssues() {
 function renderScan() {
   if (!S.data) { view.innerHTML = header('Scan results', 'Mistakes on the page, marked where they are.') + noScan('results'); return; }
   const { scan } = S.data;
+  if (!scan.pages.length) {
+    view.innerHTML = header(esc(siteName(scan)), `Scanned ${fmt(scan.startedAt)}`, `<button class="btn" data-act="nav" data-to="home">New scan</button>`) +
+      `<section class="card"><h2 class="h" style="margin-bottom:12px">No pages could be scanned</h2>${(scan.errors || []).slice(0, 5).map(e => `<div class="err" style="margin-bottom:8px">${esc(e.error)}<br><span class="lbl">${esc(e.url)}</span></div>`).join('') || '<p class="mut">The site returned no pages.</p>'}
+      <button class="ghost" data-act="nav" data-to="settings" style="margin-top:8px">${svg('lock', 18)}Open Browser sign-ins</button></section>`;
+    return;
+  }
   const pages = scan.pages.map(p => `<option value="${esc(p.path)}" ${p.path === S.page ? 'selected' : ''}>${esc(p.title ? p.title.slice(0, 50) + ' · ' : '')}${esc(p.path)}</option>`).join('');
   const seg = scan.devices.map(d => `<button class="pill ${d === S.device ? 'on' : ''}" data-act="device" data-dev="${d}" aria-pressed="${d === S.device}">${svg(d, 16)}${S.info.devices[d].width}</button>`).join('');
   view.innerHTML = header(esc(siteName(scan)), `${plural(scan.pages.length, 'page')} · ${plural(scan.devices.length, 'screen size')} · scanned ${fmt(scan.startedAt)}${scan.status === 'cancelled' ? ' · stopped early' : ''}${scan.errors.length ? ` · ${scan.errors.length} could not be scanned` : ''}`,
@@ -240,7 +246,10 @@ function renderScanParts() {
   const n = st => all.filter(i => st === 'all' || i.status === st).length;
   $('#filters').innerHTML = ['open', 'resolved', 'ignored', 'all'].map(f => `<button class="pill sm ${S.filter === f ? 'on' : ''}" data-act="filter" data-f="${f}" aria-pressed="${S.filter === f}">${f[0].toUpperCase() + f.slice(1)} ${n(f)}</button>`).join('');
   const list = visibleIssues();
-  $('#issues').innerHTML = list.length ? list.map((i, k) => issueCard(i, k + 1)).join('') : `<div class="empty">${S.filter === 'open' ? 'No open mistakes here at this screen size.' : 'Nothing in this list.'}</div>`;
+  const page = currentPage();
+  const errs = (S.data.scan.errors || []).filter(e => page && (e.url === page.url || e.url === page.finalUrl) && (e.device === S.device || e.device === 'all'));
+  const errBox = errs.length ? `<div class="err" style="font-size:13px"><b>This page wasn't fully checked at ${esc(S.info.devices[S.device] ? S.info.devices[S.device].label : S.device)}.</b><br>${errs.slice(0, 3).map(e => esc(e.error)).join('<br>')}</div>` : '';
+  $('#issues').innerHTML = errBox + (list.length ? list.map((i, k) => issueCard(i, k + 1)).join('') : `<div class="empty">${S.filter === 'open' ? (all.length ? 'No open mistakes left here at this screen size.' : 'No mistakes found on this page at this screen size. Try another page or screen size above.') : 'Nothing in this list.'}</div>`);
 }
 function issueCard(i, n) {
   const sel = S.selected === i.key;
@@ -311,6 +320,7 @@ function setupViewer() {
       try { S.previews[key].cssKey = await window.ds.fix.preview(wv.getWebContentsId(), p.rule); } catch (e) { delete S.previews[key]; }
     }
     setTimeout(drawLiveMarks, 600);
+    if (S.pendingPreview) { const k = S.pendingPreview; S.pendingPreview = null; setTimeout(() => guard(() => togglePreview(k)), 700); }
   });
   wv.addEventListener('did-fail-load', e => { if (e.errorCode !== -3 && e.isMainFrame) toast(`The live page did not load (${e.errorDescription}). Try the Screenshot view.`, true); });
 }
@@ -354,7 +364,13 @@ async function togglePreview(key) {
     if (wv && wvReady) await window.ds.fix.unpreview(wv.getWebContentsId(), S.previews[key].cssKey).catch(() => { });
     delete S.previews[key];
   } else {
-    if (S.mode !== 'live' || !wv || !wvReady) { toast('Switch to Live page to preview a fix.', true); return; }
+    if (S.mode !== 'live' || !wv || !wvReady) {
+      // fixes are previewed in the live page: switch to it and apply the fix once it has loaded
+      S.pendingPreview = key;
+      if (S.mode !== 'live') { S.mode = 'live'; renderScan(); }
+      toast('Opening the live page to preview the fix…');
+      return;
+    }
     const ta = $('#css-' + key);
     const rule = ta ? ta.value : asRule(i.sel, fixCss(i, S.device));
     if (!rule.trim()) return toast('There is no CSS to preview.', true);

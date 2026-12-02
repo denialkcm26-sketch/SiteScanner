@@ -53,7 +53,7 @@ async function fetchOne(id) {
     let out;
     if (src.kind === 'Repo') out = await fetchRepo(net, src.url);
     else {
-      const res = await net.fetch(src.url, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 SiteScanner/1.0' } });
+      const res = await net.fetch(src.url, { redirect: 'follow', headers: { Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8' } });
       if (!res.ok) throw new Error(`The site answered with HTTP ${res.status}.`);
       const type = res.headers.get('content-type') || '';
       if (/pdf/i.test(type) || src.kind === 'PDF') out = await readPdf(Buffer.from(await res.arrayBuffer()));
