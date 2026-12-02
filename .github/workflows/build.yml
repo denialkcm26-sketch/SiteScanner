@@ -28,7 +28,7 @@ jobs:
         run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: design-scanner-${{ runner.os }}
+          name: sitescanner-${{ runner.os }}
           path: |
             dist/*.dmg
             dist/*.exe

@@ -26,7 +26,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 940, minWidth: 1024, minHeight: 700,
     backgroundColor: '#eceff3',
-    title: 'Design Scanner',
+    title: 'SiteScanner',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: true }
   });

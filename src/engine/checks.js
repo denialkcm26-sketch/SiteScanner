@@ -1,4 +1,4 @@
-/* Design Scanner: the checks. Runs inside the page being scanned.
+/* SiteScanner: the checks. Runs inside the page being scanned.
    DSScan.statics(device) -> issues found from the page as laid out.
    DSScan.screen(device)  -> issues inside the current viewport (overlap, faded content); call after each scroll step.
    DSScan.links()         -> every visible link, so the app can test which ones are broken.

@@ -53,7 +53,7 @@ async function fetchOne(id) {
     let out;
     if (src.kind === 'Repo') out = await fetchRepo(net, src.url);
     else {
-      const res = await net.fetch(src.url, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 DesignScanner/1.0' } });
+      const res = await net.fetch(src.url, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 SiteScanner/1.0' } });
       if (!res.ok) throw new Error(`The site answered with HTTP ${res.status}.`);
       const type = res.headers.get('content-type') || '';
       if (/pdf/i.test(type) || src.kind === 'PDF') out = await readPdf(Buffer.from(await res.arrayBuffer()));
@@ -71,7 +71,7 @@ async function fetchOne(id) {
 
 async function fetchRepo(net, url) {
   const [owner, repo] = new URL(url).pathname.split('/').filter(Boolean);
-  const res = await net.fetch(`https://api.github.com/repos/${owner}/${repo}/readme`, { headers: { Accept: 'application/vnd.github.raw', 'User-Agent': 'DesignScanner' } });
+  const res = await net.fetch(`https://api.github.com/repos/${owner}/${repo}/readme`, { headers: { Accept: 'application/vnd.github.raw', 'User-Agent': 'SiteScanner' } });
   if (!res.ok) throw new Error(`GitHub answered with HTTP ${res.status} for this repository's README.`);
   const md = await res.text();
   return { title: `${owner}/${repo}`, text: md.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/<[^>]+>/g, ' ') };

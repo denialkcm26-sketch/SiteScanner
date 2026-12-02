@@ -1,4 +1,4 @@
-/* Design Scanner: the app's screens. Plain JavaScript, no build step. Talks to the main process only through window.ds (preload.js). */
+/* SiteScanner: the app's screens. Plain JavaScript, no build step. Talks to the main process only through window.ds (preload.js). */
 'use strict';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -91,7 +91,7 @@ function renderHome() {
   const last = S.scans.find(x => x.summary);
   const devs = Object.entries(S.info.devices).map(([k, d]) => `<button type="button" class="pill ${s.devices.includes(k) ? 'on' : ''}" data-act="toggleDevice" data-dev="${k}" aria-pressed="${s.devices.includes(k)}">${svg(k, 16)}${esc(d.label)} ${d.width}</button>`).join('');
   const run = S.running;
-  view.innerHTML = header('Design Scanner', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', providerPill()) + `
+  view.innerHTML = header('SiteScanner', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', providerPill()) + `
   <div class="row">
     <section class="card hero">
       <div class="eyebrow">New scan</div>

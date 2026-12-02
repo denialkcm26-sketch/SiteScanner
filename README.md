@@ -1,4 +1,4 @@
-# Design Scanner
+# SiteScanner
 
 A desktop app for Mac and Windows. Paste any website address, or drop in your own web files (a `.zip` of a site or `.html` files), and get:
 
@@ -120,8 +120,8 @@ Each page gets a score from 100 down, weighted by how much each mistake hurts. T
 ## Where things are saved
 
 Everything stays on your computer, in the app's data folder:
-- Mac: `~/Library/Application Support/Design Scanner/`
-- Windows: `%APPDATA%\Design Scanner\`
+- Mac: `~/Library/Application Support/SiteScanner/`
+- Windows: `%APPDATA%\SiteScanner\`
 
 ```
 settings.json          provider, models, scan defaults
