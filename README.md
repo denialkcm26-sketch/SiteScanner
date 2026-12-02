@@ -35,12 +35,9 @@ Building Windows on a Mac usually works out of the box. If electron-builder asks
 
 ### Releases and in-app updates
 
-Push a version tag to publish a release:
-
-```bash
-npm version 1.2.0          # updates package.json and makes the tag v1.2.0
-git push origin main --tags
-```
+To publish a release, set the new version in package.json and push it, then either:
+- run **Actions → Build installers** with **Publish a GitHub Release** ticked (it creates the tag `v` + version), or
+- push a tag yourself: `git tag v1.2.0 && git push origin v1.2.0`.
 
 The **Build installers** workflow builds both installers and publishes them as a GitHub Release on this repository. The app checks that release when it starts (Settings → Updates → "Check for updates when the app opens") or when you press **Check now**. On **Download and install** it saves the right installer for the computer to Downloads, then:
 - **Windows** runs the new installer and closes the app;
