@@ -26,8 +26,11 @@ jobs:
       - run: npm ci || npm install
       - run: npm test
       - run: npx electron-builder --mac --publish never
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Check the Mac apps are signed
+        run: |
+          for app in dist/mac*/SiteScanner.app; do
+            echo "== $app"; codesign --verify --deep --strict "$app" && codesign -dv "$app" 2>&1 | grep -E "Signature|Identifier|Format"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: sitescanner-mac

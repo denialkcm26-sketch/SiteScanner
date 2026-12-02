@@ -30,7 +30,7 @@ npm run dist     # builds the installers into dist/
 Building Windows on a Mac usually works out of the box. If electron-builder asks for Wine, install it (`brew install --cask wine-stable`) or use the GitHub workflow.
 
 **Unsigned builds.** The installers are not code-signed, so the first time you open them:
-- **Mac:** right-click the app → Open → Open. To sign and notarise, set `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` before `npm run dist` ([electron-builder docs](https://www.electron.build/code-signing)).
+- **Mac:** the app has a basic (ad-hoc) signature but no Apple Developer ID. The first time, open it, then go to System Settings → Privacy & Security and press **Open Anyway**. If macOS says the app "is damaged", run `xattr -cr /Applications/SiteScanner.app` in Terminal and open it again. To sign and notarise properly, set `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`, remove `"identity": "-"` from package.json and run `npm run dist` ([electron-builder docs](https://www.electron.build/code-signing)).
 - **Windows:** SmartScreen shows "Windows protected your PC" → More info → Run anyway.
 
 `npm test` runs the checks for scoring, exports, knowledge passages and local-file handling.
