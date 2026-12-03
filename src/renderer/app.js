@@ -868,7 +868,9 @@ window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz
     $$('.nav[data-go]').forEach(b => { b.innerHTML = svg(b.dataset.go); });
     const st = await window.ds.settings.get();
     S.settings = st.settings; S.secrets = st.secrets;
-    [S.scans, S.kb, S.reports] = await Promise.all([window.ds.scan.list(), window.ds.kb.list(), window.ds.report.list()]);
+    // each list loads on its own, so one unreadable folder can't stop the app from opening
+    const safe = (name, pr) => pr.catch(e => { note(`Couldn't load ${name}: ${e.message}`, 'bad'); return []; });
+    [S.scans, S.kb, S.reports] = await Promise.all([safe('your scans', window.ds.scan.list()), safe('knowledge sources', window.ds.kb.list()), safe('saved reports', window.ds.report.list())]);
     if (S.settings.startScreen === 'last' && S.scans[0]) await openScan(S.scans[0].site, S.scans[0].id).catch(() => go('home'));
     else go('home');
     fetchAll(true); // first run: fetch the default knowledge sources in the background

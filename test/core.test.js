@@ -106,3 +106,26 @@ test('updates: version compare and picking the right installer', () => {
   assert.strictEqual(pickAsset(assets, 'win32', 'x64').name, 'SiteScanner-1.2.0-x64.exe');
   assert.deepStrictEqual(repo(), { owner: 'denialkcm26-sketch', name: 'SiteScanner' });
 });
+
+test('hidden files that Finder or Explorer add do not break the scan and report lists', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-junk-'));
+  store.init(root);
+  const scan = { id: '2026-12-03T01-00-00-000Z', site: 'example.com', url: 'https://example.com/', startedAt: '2026-12-03T01:00:00Z', pages: [], issues: [], errors: [], devices: ['desktop'], status: 'done' };
+  store.saveScan(scan);
+  fs.mkdirSync(store.reportsDir('example.com'), { recursive: true });
+  fs.writeFileSync(path.join(store.reportsDir('example.com'), 'report.md'), '# hi');
+  for (const d of [store.p('reports'), store.p('reports', 'example.com'), store.p('sites'), store.p('sites', 'example.com'), store.p('sites', 'example.com', 'scans')]) {
+    fs.writeFileSync(path.join(d, '.DS_Store'), 'x');
+    fs.writeFileSync(path.join(d, 'Thumbs.db'), 'x');
+  }
+  // a scan folder with a broken scan.json is skipped, not fatal
+  fs.mkdirSync(store.p('sites', 'example.com', 'scans', 'broken'), { recursive: true });
+  fs.writeFileSync(store.p('sites', 'example.com', 'scans', 'broken', 'scan.json'), '{not json');
+  const scans = store.listScans();
+  assert.strictEqual(scans.length, 1);
+  assert.strictEqual(scans[0].id, scan.id);
+  const reports = store.listReports();
+  assert.deepStrictEqual(reports.map(r => r.file), ['report.md']);
+  require('../src/main/storage').usage && assert.doesNotThrow(() => require('../src/main/storage').usage());
+  store.init(tmp);
+});

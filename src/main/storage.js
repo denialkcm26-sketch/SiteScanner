@@ -18,10 +18,9 @@ function scanDirs() {
   const out = [];
   const sites = store.p('sites');
   if (!fs.existsSync(sites)) return out;
-  for (const site of fs.readdirSync(sites)) {
+  for (const site of store.subdirs(sites)) {
     const dir = path.join(sites, site, 'scans');
-    if (!fs.existsSync(dir)) continue;
-    for (const id of fs.readdirSync(dir)) out.push({ site, id, dir: path.join(dir, id) });
+    for (const id of store.subdirs(dir)) out.push({ site, id, dir: path.join(dir, id) });
   }
   return out;
 }

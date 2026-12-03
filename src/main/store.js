@@ -53,17 +53,24 @@ function saveScan(scan) { writeJSON(path.join(scanDir(scan.site, scan.id), 'scan
 function loadScan(site, id) { return readJSON(path.join(scanDir(site, id), 'scan.json'), null); }
 function deleteScan(site, id) { fs.rmSync(scanDir(site, id), { recursive: true, force: true }); }
 
+// Folders inside a folder, skipping hidden files Finder or Explorer add (.DS_Store, Thumbs.db, desktop.ini).
+function subdirs(dir) {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory() && !e.name.startsWith('.')).map(e => e.name);
+  } catch (e) { return []; }
+}
+const isJunk = name => name.startsWith('.') || /^(Thumbs\.db|desktop\.ini)$/i.test(name);
+
 function listScans() {
   const out = [];
   const sites = p('sites');
   if (!fs.existsSync(sites)) return out;
-  for (const site of fs.readdirSync(sites)) {
+  for (const site of subdirs(sites)) {
     const dir = path.join(sites, site, 'scans');
-    if (!fs.existsSync(dir)) continue;
-    for (const id of fs.readdirSync(dir)) {
-      const s = readJSON(path.join(dir, id, 'scan.json'), null);
-      if (!s) continue;
-      out.push({ site, id, url: s.url, label: s.label, kind: s.kind || 'web', startedAt: s.startedAt, finishedAt: s.finishedAt, pages: s.pages.length, devices: s.devices, signedIn: s.signedIn, status: s.status, summary: s.summary || null, hasReview: fs.existsSync(path.join(dir, id, 'review.json')) });
+    for (const id of subdirs(dir)) {
+      let s; try { s = readJSON(path.join(dir, id, 'scan.json'), null); } catch (e) { s = null; }
+      if (!s || typeof s !== 'object') continue;
+      out.push({ site, id, url: s.url, label: s.label, kind: s.kind || 'web', startedAt: s.startedAt, finishedAt: s.finishedAt, pages: (s.pages || []).length, devices: s.devices, signedIn: s.signedIn, status: s.status, summary: s.summary || null, hasReview: fs.existsSync(path.join(dir, id, 'review.json')) });
     }
   }
   return out.sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
@@ -86,14 +93,18 @@ function listReports() {
   const out = [];
   const dir = p('reports');
   if (!fs.existsSync(dir)) return out;
-  for (const site of fs.readdirSync(dir)) {
-    for (const f of fs.readdirSync(path.join(dir, site))) {
+  for (const site of subdirs(dir)) {
+    let files = [];
+    try { files = fs.readdirSync(path.join(dir, site)); } catch (e) { continue; }
+    for (const f of files) {
+      if (isJunk(f)) continue;
       const full = path.join(dir, site, f);
-      const st = fs.statSync(full);
+      let st; try { st = fs.statSync(full); } catch (e) { continue; }
+      if (!st.isFile()) continue;
       out.push({ site, file: f, path: full, size: st.size, at: st.mtime.toISOString(), ext: path.extname(f).slice(1) });
     }
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }
 
-module.exports = { init, root, p, readJSON, writeJSON, siteKey, getSettings, saveSettings, scanDir, saveScan, loadScan, deleteScan, listScans, getFixes, setFix, getReview, saveReview, reportsDir, listReports };
+module.exports = { subdirs, isJunk, init, root, p, readJSON, writeJSON, siteKey, getSettings, saveSettings, scanDir, saveScan, loadScan, deleteScan, listScans, getFixes, setFix, getReview, saveReview, reportsDir, listReports };
