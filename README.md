@@ -55,6 +55,8 @@ The updater only works while the repository is public, because it reads releases
 
 **Home** is a dashboard: choose what to scan (a website or design files), see a scan's progress, your average design score, open and fixed mistakes, your latest website scans and design file checks, which mistake groups need attention, and the status of the AI key, knowledge sources and updates.
 
+**Ask Argus** (top of Home) runs a focused scan. Say what you want checked in plain words, for example "only typos and words left alone on the last line" or "are all the images sharp?". Argus answers with a plan: the automatic checks it keeps and what the AI will look for. Everything else is left out of the results. With an AI key, Claude writes the plan and checks things the automatic checks can't measure (typos, spacing, alignment, capitalisation, image quality); typos on websites are marked on the exact words. Without a key, keyword rules pick the automatic checks.
+
 **Websites** (second button in the sidebar). Paste a URL and press **Scan site**, or drop a `.zip` / `.html` files, images or PDFs onto the box (or press **Choose files**). Choose the screen sizes and how many same-site pages to crawl (default 20). While a scan runs, a bar shows how far it has got as a percentage; **Show details** opens the step-by-step log.
 
 **Design files** (second button in the sidebar) is for images and PDFs, kept apart from website scans. Drop PNG, JPEG, WebP, GIF, AVIF, BMP or SVG files, PDFs, or a `.zip` of them. Each image and each PDF page is checked and shown with numbered marks, like a web page. TIFF, HEIC, PSD, Figma and Sketch files aren't read directly; export them as PNG, JPEG or PDF first.
