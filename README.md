@@ -1,6 +1,6 @@
 # SiteScanner
 
-A desktop app for Mac and Windows. Paste any website address, or drop in your own web files (a `.zip` of a site or `.html` files), and get:
+A desktop app for Mac and Windows. Paste any website address, drop in your own web files (a `.zip` of a site or `.html` files), or drop **images and PDFs** (posts, banners, posters, slides, brochures), and get:
 
 1. **Design mistakes**, found by a real browser at **Desktop 1440**, **iPad 820** and **Phone 390**. Each mistake is marked on the live page. You can preview a fix, then resolve it, ignore it, or ask the AI for a better fix.
 2. **UX/UI redesign advice**: a prioritised review with quick wins, redesign ideas per section, accessibility notes and conversion insights. It also includes a **regulation check** showing which requirements (WCAG 2.2, EN 301 549, Section 508 and anything else you add) the page fails, puts at risk or passes. Every recommendation names the knowledge source it comes from.
@@ -51,7 +51,9 @@ The updater only works while the repository is public, because it reads releases
 
 ## Using it
 
-**Home.** Paste a URL and press **Scan site**, or drop a `.zip` / `.html` files onto the box (or press **Choose files**). Choose the screen sizes and how many same-site pages to crawl (default 20).
+**Home.** Paste a URL and press **Scan site**, or drop a `.zip` / `.html` files, images or PDFs onto the box (or press **Choose files**). Choose the screen sizes and how many same-site pages to crawl (default 20). While a scan runs, a bar shows how far it has got as a percentage; **Show details** opens the step-by-step log.
+
+**Images and PDFs.** Drop PNG, JPEG, WebP, GIF, AVIF, BMP or SVG files, PDFs, or a `.zip` of them. Each image and each PDF page is checked and shown with numbered marks, like a web page. TIFF, HEIC, PSD, Figma and Sketch files aren't read directly; export them as PNG, JPEG or PDF first.
 
 **Sites that need a login** (staging, dashboards): Settings → Browser sign-ins → **Sign in to a site**. A window opens. Sign in, then close it. The scanner keeps that session for later scans and for the live preview. **Clear saved sign-ins** signs out of everything.
 
@@ -114,6 +116,7 @@ At Anthropic API list prices for **Claude Sonnet 5.5** (US$2 per million input t
 |---|---|---|
 | AI review of one page | 15–25k tokens in (screenshots, findings, outline, knowledge passages), 2–4k tokens out | **about 5–10 US cents** |
 | Ask AI for one fix | 2–4k in, under 1k out | **under 1 cent** |
+| AI design check of one image or PDF page | 3–6k in, under 1.5k out | **about 2–4 US cents** |
 | Test connection | a few tokens | negligible |
 
 **Claude Opus 5.5** costs about twice as much ($4 / $20). **Claude Haiku 5.5** costs a fraction of that. Bedrock, Vertex AI and Foundry bill through your cloud account at their own rates, so check your provider's pricing page. Each review shows the tokens it used. Prices change, so see [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) for current rates.
@@ -131,6 +134,14 @@ The engine is in `src/engine/checks.js` and runs inside each page. It has no sit
 | Touch | tap targets under about 44px on phone and iPad (links inside running text excepted) |
 | Images and links | broken images, stretched images, missing alt text, broken same-site links (checked with your signed-in session) |
 | Icons | off-centre in their badge, artwork off-centre, not level with their text, size or position mismatch within a set |
+
+**Images and PDFs** (`src/engine/files.js`, in the scanner's hidden window; PDFs are read with the pdf.js that comes with pdf-parse):
+
+| File | Checks |
+|---|---|
+| Images | content that comes close to the edge without touching it (on plain backgrounds), resolution under 1080 px on the long side, files over 5 MB |
+| PDF pages | low-contrast text (measured from the rendered page against WCAG 4.5:1 / 3:1), text under 6.5 pt, text within 5 mm of the page edge, overlapping text, very long lines, images placed below 150 dpi, pages that differ in size from page 1 |
+| AI design check (optional) | alignment, spacing, visual hierarchy, spelling and typos, inconsistent styles, cut-off or blurry elements. Each finding has a box on the picture, a fix and a source. Runs on up to 20 pages per scan with your AI provider; turn it off or change the limit in Settings → Scan defaults |
 
 Each page gets a score from 100 down, weighted by how much each mistake hurts. The overall score is the average across pages. Resolved and ignored mistakes don't count.
 
@@ -155,9 +166,11 @@ local/<id>/            web files you imported for scanning
 
 ```
 src/engine/checks.js     the scan engine (runs in the page)
+src/engine/files.js      checks for images and PDF pages
+src/main/files.js        scanning images and PDFs, AI design check
 src/main/main.js         app window, IPC, dslocal:// and ds:// protocols
 src/main/scanner.js      crawl, device emulation, screenshots, link checks
-src/main/local.js        importing .zip / .html files
+src/main/local.js        importing .zip / .html files, images and PDFs
 src/main/issues.js       merging findings, decisions, scores
 src/main/knowledge.js    fetching sources, picking passages
 src/main/ai.js           Anthropic API, Bedrock, Vertex AI, Foundry, copy-to-Claude

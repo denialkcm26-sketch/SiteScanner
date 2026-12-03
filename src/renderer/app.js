@@ -96,7 +96,7 @@ function renderHome() {
     <section class="card hero">
       <div class="eyebrow">New scan</div>
       <h2 class="disp">Find the design mistakes on any page</h2>
-      <p class="mut" style="margin:0 0 28px;font-size:16px;max-width:540px">Paste a link or drop your web files. A real browser opens them at three screen sizes, marks every problem on the page and suggests a fix.</p>
+      <p class="mut" style="margin:0 0 28px;font-size:16px;max-width:540px">Paste a link, or drop web files, images or PDFs. A real browser opens them at three screen sizes, marks every problem on the page and suggests a fix.</p>
       <form class="urlform" id="urlform">
         <label for="url" class="sr">Website address</label>${svg('link')}
         <input id="url" type="text" inputmode="url" placeholder="https://example.com" autocomplete="url" spellcheck="false" ${run ? 'disabled' : ''}>
@@ -197,6 +197,7 @@ async function startScan(opts) {
     const r = await window.ds.scan.start({ ...opts, url, limit: opts.limit || limit, devices: S.settings.devices });
     S.running = r; S.log = ['Starting…']; S.pct = 0; S.status = 'Starting…'; S.errs = 0;
     renderHome();
+    const pb = $('#scanprog'); if (pb) pb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 }
 async function importAndScan(paths) {
@@ -281,7 +282,7 @@ function renderScanParts() {
   const sm = S.data.summary;
   const cats = S.info.categories;
   const cards = [`<button class="card score ${!S.cat ? 'on' : ''}" data-act="cat" data-cat=""><span class="lbl" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#0a64f0"></span>Overall</span><span class="disp num" style="color:#0a64f0">${sm.overall}</span><span class="lbl">design score · page ${sm.pageScores[S.page] != null ? sm.pageScores[S.page] : '–'}</span></button>`]
-    .concat(Object.entries(cats).map(([c, n]) => `<button class="card score ${S.cat === c ? 'on' : ''}" data-act="cat" data-cat="${c}"><span class="lbl" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${COLORS[c]}"></span>${esc(n)}</span><span class="disp num">${sm.categories[c] || 0}</span><span class="lbl">open on the whole site</span></button>`));
+    .concat(Object.entries(cats).map(([c, n]) => `<button class="card score ${S.cat === c ? 'on' : ''}" data-act="cat" data-cat="${c}"><span class="lbl" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${COLORS[c]}"></span>${esc(n)}</span><span class="disp num">${sm.categories[c] || 0}</span><span class="lbl">${S.data.scan.kind === 'files' ? 'open in these files' : 'open on the whole site'}</span></button>`));
   $('#scores').innerHTML = cards.join('');
   const all = pageIssues();
   const n = st => all.filter(i => st === 'all' || i.status === st).length;
@@ -293,15 +294,16 @@ function renderScanParts() {
   const isFile = S.data.scan.kind === 'files';
   $('#issues').innerHTML = errBox + (list.length ? list.map((i, k) => issueCard(i, k + 1)).join('') : `<div class="empty">${S.filter === 'open' ? (all.length ? (isFile ? 'No open mistakes left on this page.' : 'No open mistakes left here at this screen size.') : (isFile ? 'No mistakes found on this page.' : 'No mistakes found on this page at this screen size. Try another page or screen size above.')) : 'Nothing in this list.'}</div>`);
 }
+const FILE_LABELS = { edge: 'Too close to the edge', overlap: 'Overlapping text', 'long-lines': 'Lines too long' };
 function fileIssueCard(i, n) {
   const sel = S.selected === i.key;
   return `<article class="inner issue ${sel ? 'sel' : ''} ${i.status}" data-act="select" data-key="${i.key}">
   <div style="display:flex;gap:12px;align-items:flex-start">
     <span class="num-badge" style="background:${COLORS[catOf(i.kind)]}">${n}</span>
     <div style="min-width:0;flex:1">
-      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center"><h3>${esc(i.title || kindLabel(i.kind))}</h3><span class="tag">${i.ai ? svg('review', 12) + ' Found by AI' : esc(i.where || 'File')}</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center"><h3>${esc(i.title || FILE_LABELS[i.kind] || kindLabel(i.kind))}</h3><span class="tag">${i.ai ? svg('review', 12) + ' Found by AI' : esc(i.where || 'File')}</span></div>
       <p>${esc(i.detail)}</p>
-      <span class="lbl">${esc(i.ai ? (i.where || '') : kindLabel(i.kind))}${i.text ? ' · “' + esc(i.text.slice(0, 50)) + '”' : ''}</span>
+      ${i.text ? `<span class="lbl">“${esc(i.text.slice(0, 60))}”</span>` : ''}
       ${sel ? `
         ${i.advice ? `<div class="inner" style="background:var(--raised);padding:10px 12px;margin-top:10px"><span class="lbl">How to fix it</span><p style="margin:4px 0 0">${esc(i.advice)}</p>${i.source ? `<span class="lbl" style="display:block;margin-top:6px">${esc(i.source)}</span>` : ''}</div>` : ''}
         ${i.aiFix ? `<div class="inner" style="background:var(--raised);padding:10px 12px;margin-top:10px"><span class="lbl" style="display:flex;gap:6px;align-items:center">${svg('review', 14)}AI fix · ${esc(i.aiFix.source || '')}</span><p style="margin:4px 0 0">${esc(i.aiFix.explanation || '')}</p></div>` : ''}
