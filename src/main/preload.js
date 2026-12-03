@@ -50,7 +50,7 @@ contextBridge.exposeInMainWorld('ds', {
     saveAs: f => call('report:saveAs', f)
   },
   local: {
-    pick: () => call('local:pick'),
+    pick: kind => call('local:pick', kind),
     import: paths => call('local:import', paths),
     // dropped files: their real path on disk
     pathFor: file => webUtils.getPathForFile(file)

@@ -60,12 +60,12 @@ class FileScan extends EventEmitter {
     // the page that runs the checks lives in the imported folder, so the files are same-origin and their pixels can be read
     const pdfs = this.imp.files.some(f => f.type === 'pdf');
     const pj = pdfs ? pdfjsFiles() : null;
-    if (pdfs && !pj) scan.errors.push({ url: this.url, device: 'file', error: 'The PDF reader is missing from this copy of SiteScanner, so PDFs were skipped.' });
+    if (pdfs && !pj) scan.errors.push({ url: this.url, device: 'file', error: 'The PDF reader is missing from this copy of Argus, so PDFs were skipped.' });
     // read + write rather than copy: these files sit inside the app's .asar archive in the installed app
     const put = (from, name) => fs.writeFileSync(path.join(folder, name), fs.readFileSync(from));
     if (pj) { put(pj.lib, '__ss_pdf.js'); put(pj.worker, '__ss_pdf.worker.js'); }
     put(ENGINE, '__ss_files.js');
-    fs.writeFileSync(path.join(folder, HARNESS), `<!doctype html><meta charset="utf-8"><title>SiteScanner</title>${pj ? '<script src="__ss_pdf.worker.js"></script><script src="__ss_pdf.js"></script>' : ''}<script src="__ss_files.js"></script>`);
+    fs.writeFileSync(path.join(folder, HARNESS), `<!doctype html><meta charset="utf-8"><title>Argus</title>${pj ? '<script src="__ss_pdf.worker.js"></script><script src="__ss_pdf.js"></script>' : ''}<script src="__ss_files.js"></script>`);
 
     this.log('Opening the files…');
     this.win = new BrowserWindow({

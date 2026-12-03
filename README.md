@@ -1,4 +1,6 @@
-# SiteScanner
+# Argus – Design Scanner
+
+*Formerly SiteScanner. Updating from SiteScanner keeps your scans, reports, settings and site sign-ins; saved AI keys need entering again once.*
 
 A desktop app for Mac and Windows. Paste any website address, drop in your own web files (a `.zip` of a site or `.html` files), or drop **images and PDFs** (posts, banners, posters, slides, brochures), and get:
 
@@ -30,7 +32,7 @@ npm run dist     # builds the installers into dist/
 Building Windows on a Mac usually works out of the box. If electron-builder asks for Wine, install it (`brew install --cask wine-stable`) or use the GitHub workflow.
 
 **Unsigned builds.** The installers are not code-signed, so the first time you open them:
-- **Mac:** the app has a basic (ad-hoc) signature but no Apple Developer ID. The first time, open it, then go to System Settings → Privacy & Security and press **Open Anyway**. If macOS says the app "is damaged", run `xattr -cr /Applications/SiteScanner.app` in Terminal and open it again. To sign and notarise properly, set `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`, remove `"identity": "-"` from package.json and run `npm run dist` ([electron-builder docs](https://www.electron.build/code-signing)).
+- **Mac:** the app has a basic (ad-hoc) signature but no Apple Developer ID. The first time, open it, then go to System Settings → Privacy & Security and press **Open Anyway**. If macOS says the app "is damaged", run `xattr -cr /Applications/Argus.app` in Terminal and open it again. To sign and notarise properly, set `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`, remove `"identity": "-"` from package.json and run `npm run dist` ([electron-builder docs](https://www.electron.build/code-signing)).
 - **Windows:** SmartScreen shows "Windows protected your PC" → More info → Run anyway.
 
 ### Releases and in-app updates
@@ -41,7 +43,7 @@ To publish a release, set the new version in package.json and push it, then eith
 
 The **Build installers** workflow builds both installers and publishes them as a GitHub Release on this repository. The app checks that release when it starts (Settings → Updates → "Check for updates when the app opens") or when you press **Check now**. On **Download and install** it saves the right installer for the computer to Downloads, then:
 - **Windows** runs the new installer silently into the same folder and starts the new version;
-- **Mac** unpacks the new app from the release's `.zip`, swaps it in place once SiteScanner has quit and opens it again (from 1.1.2 on). This needs SiteScanner to be in a folder you can write to, such as Applications; otherwise it shows the new app in Finder to drag in.
+- **Mac** unpacks the new app from the release's `.zip`, swaps it in place once Argus has quit and opens it again (from 1.1.2 on). This needs Argus to be in a folder you can write to, such as Applications; otherwise it shows the new app in Finder to drag in.
 
 The updater only works while the repository is public, because it reads releases without a GitHub key.
 
@@ -51,9 +53,9 @@ The updater only works while the repository is public, because it reads releases
 
 ## Using it
 
-**Home.** Paste a URL and press **Scan site**, or drop a `.zip` / `.html` files, images or PDFs onto the box (or press **Choose files**). Choose the screen sizes and how many same-site pages to crawl (default 20). While a scan runs, a bar shows how far it has got as a percentage; **Show details** opens the step-by-step log.
+**Websites** (Home). Paste a URL and press **Scan site**, or drop a `.zip` / `.html` files, images or PDFs onto the box (or press **Choose files**). Choose the screen sizes and how many same-site pages to crawl (default 20). While a scan runs, a bar shows how far it has got as a percentage; **Show details** opens the step-by-step log.
 
-**Images and PDFs.** Drop PNG, JPEG, WebP, GIF, AVIF, BMP or SVG files, PDFs, or a `.zip` of them. Each image and each PDF page is checked and shown with numbered marks, like a web page. TIFF, HEIC, PSD, Figma and Sketch files aren't read directly; export them as PNG, JPEG or PDF first.
+**Design files** (second button in the sidebar) is for images and PDFs, kept apart from website scans. Drop PNG, JPEG, WebP, GIF, AVIF, BMP or SVG files, PDFs, or a `.zip` of them. Each image and each PDF page is checked and shown with numbered marks, like a web page. TIFF, HEIC, PSD, Figma and Sketch files aren't read directly; export them as PNG, JPEG or PDF first.
 
 **Sites that need a login** (staging, dashboards): Settings → Browser sign-ins → **Sign in to a site**. A window opens. Sign in, then close it. The scanner keeps that session for later scans and for the live preview. **Clear saved sign-ins** signs out of everything.
 
@@ -67,7 +69,7 @@ Your decisions are saved per site and carry over to the next scan of that site.
 
 **AI review.** Pick the page and press **Run review**. Claude gets the desktop and phone screenshots, the scan findings, the page outline (headings, navigation, calls to action, forms) and the most relevant passages from your knowledge sources. The answer comes back as structured cards: score, top priorities with impact, effort, source and fix, a regulation check, redesign ideas, accessibility notes and conversion insights.
 
-**Knowledge sources.** The app starts with the 12 links you provided (EN 301 549 v3.2.1 and v4.1.1, WCAG 2.2, AccessibleEU, WCAG 2.2 made easy, two Section 508 guides, three ISO 9241-210 documents, the UI/UX design library repo and the Fabric Eleven ebook list). On first start it fetches them in the background. You can add any web page, PDF or GitHub repo:
+**Knowledge sources.** The app starts with the 12 links you provided (EN 301 549 v3.2.1 and v4.1.1, WCAG 2.2, AccessibleEU, WCAG 2.2 made easy, two Section 508 guides, three ISO 9241-210 documents, the UI/UX design library repo and the Fabric Eleven ebook list). These 12 are **built in**: they always stay in the list and can't be removed. On first start the app fetches them in the background. You can add your own web pages, PDFs or GitHub repos, and remove those any time:
 - web pages are opened in a hidden browser and stripped of menus, footers and cookie banners;
 - PDFs are read to text;
 - GitHub repos use their README.
@@ -75,7 +77,7 @@ Your decisions are saved per site and carry over to the next scan of that site.
 The text is cached in the app's data folder. For each review, only the passages that match the page's problems are sent, which keeps cost down.
 
 **Settings.** Besides the AI provider, scan defaults and browser sign-ins:
-- **General:** open SiteScanner when you log in, a system notification when a scan finishes, and whether the app opens on Home or your last scan;
+- **General:** open Argus when you log in, a system notification when a scan finishes, and whether the app opens on Home or your last scan;
 - **Appearance:** Light, Dark, or System (follows your Mac or Windows setting);
 - **Updates:** see above;
 - **Data and storage:** how much space scans, imported files, knowledge sources and reports use, plus Open folder, Delete scans older than 30 days, Clear imported files and Clear cached sources (your API keys and fix decisions are never touched);
@@ -150,8 +152,8 @@ Each page gets a score from 100 down, weighted by how much each mistake hurts. T
 ## Where things are saved
 
 Everything stays on your computer, in the app's data folder:
-- Mac: `~/Library/Application Support/SiteScanner/`
-- Windows: `%APPDATA%\SiteScanner\`
+- Mac: `~/Library/Application Support/Argus/`
+- Windows: `%APPDATA%\Argus\`
 
 ```
 settings.json          provider, models, scan defaults
@@ -183,6 +185,6 @@ src/renderer/            the screens (plain HTML/CSS/JS, no build step)
 
 ## Open-source licences
 
-SiteScanner is built on [Electron](https://www.electronjs.org) (MIT, includes Chromium), and uses [pdf-parse](https://www.npmjs.com/package/pdf-parse) (MIT), [adm-zip](https://www.npmjs.com/package/adm-zip) (MIT), the [AWS SDK for JavaScript](https://github.com/aws/aws-sdk-js-v3) (Apache-2.0) and [google-auth-library](https://github.com/googleapis/google-auth-library-nodejs) (Apache-2.0). The settings icon is from [Feather Icons](https://feathericons.com) (MIT). The knowledge sources belong to their publishers. The app only caches their text on your computer.
+Argus is built on [Electron](https://www.electronjs.org) (MIT, includes Chromium), and uses [pdf-parse](https://www.npmjs.com/package/pdf-parse) (MIT), [adm-zip](https://www.npmjs.com/package/adm-zip) (MIT), the [AWS SDK for JavaScript](https://github.com/aws/aws-sdk-js-v3) (Apache-2.0) and [google-auth-library](https://github.com/googleapis/google-auth-library-nodejs) (Apache-2.0). The settings icon is from [Feather Icons](https://feathericons.com) (MIT). The knowledge sources belong to their publishers. The app only caches their text on your computer.
 
 The regulation check and AI advice are a guide for your design and development team. They are not a legal accessibility audit.

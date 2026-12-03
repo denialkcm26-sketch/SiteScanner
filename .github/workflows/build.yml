@@ -36,29 +36,44 @@ jobs:
       - run: npx electron-builder --mac --publish never
       - name: Check the Mac apps are signed
         run: |
-          for app in dist/mac*/SiteScanner.app; do
+          for app in dist/mac*/Argus.app; do
             echo "== $app"; codesign --verify --deep --strict "$app" && codesign -dv "$app" 2>&1 | grep -E "Signature|Identifier|Format"
           done
-      - name: Rehearse an in-place update (unpack the zip, swap it in, check the result)
+      - name: Rehearse an in-place update from SiteScanner (swap, rename to Argus.app, move the data)
         run: |
           set -e
           ZIP=$(ls dist/*-x64.zip | head -1)
           mkdir -p /tmp/upd/new /tmp/upd/Applications
           /usr/bin/ditto -x -k "$ZIP" /tmp/upd/new
-          codesign --verify --deep --strict /tmp/upd/new/SiteScanner.app
-          cp -R /tmp/upd/new/SiteScanner.app /tmp/upd/Applications/SiteScanner.app
+          codesign --verify --deep --strict /tmp/upd/new/Argus.app
+          # an old install: SiteScanner.app with a marker inside
+          cp -R /tmp/upd/new/Argus.app /tmp/upd/Applications/SiteScanner.app
           echo old > /tmp/upd/Applications/SiteScanner.app/Contents/old-marker
           node -e "require('fs').writeFileSync('/tmp/upd/swap.sh', require('./src/main/updater').SWAP_SCRIPT, {mode: 0o755})"
           sleep 3 & PID=$!
-          /bin/bash /tmp/upd/swap.sh $PID /tmp/upd/new/SiteScanner.app /tmp/upd/Applications/SiteScanner.app /tmp/upd/log.txt noopen
+          /bin/bash /tmp/upd/swap.sh $PID /tmp/upd/new/Argus.app /tmp/upd/Applications/SiteScanner.app /tmp/upd/log.txt noopen
           cat /tmp/upd/log.txt
           test ! -e /tmp/upd/Applications/SiteScanner.app/Contents/old-marker
           test ! -e /tmp/upd/Applications/SiteScanner.app.updating-old
           codesign --verify --deep --strict /tmp/upd/Applications/SiteScanner.app
           echo "In-place update works."
+          # old data in the SiteScanner folder, as an existing user has it
+          OLD="$HOME/Library/Application Support/SiteScanner"; NEW="$HOME/Library/Application Support/Argus"
+          rm -rf "$OLD" "$NEW"; mkdir -p "$OLD/sites/example.com"
+          echo '{"theme":"light"}' > "$OLD/settings.json"; echo kept > "$OLD/sites/example.com/marker"
+          # first start of the updated app: it should rename itself to Argus.app and take over the data
+          /tmp/upd/Applications/SiteScanner.app/Contents/MacOS/Argus > /tmp/upd/run.txt 2>&1 &
+          for i in $(seq 1 60); do [ -d /tmp/upd/Applications/Argus.app ] && [ -f "$NEW/sites/example.com/marker" ] && break; sleep 1; done
+          sleep 5; pkill -f "Argus.app/Contents/MacOS/Argus" || true; pkill -f "SiteScanner.app/Contents/MacOS/Argus" || true
+          ls /tmp/upd/Applications
+          test -d /tmp/upd/Applications/Argus.app
+          test ! -e /tmp/upd/Applications/SiteScanner.app
+          test -f "$NEW/settings.json"
+          test "$(cat "$NEW/sites/example.com/marker")" = kept
+          echo "Renamed to Argus.app and kept the data."
       - uses: actions/upload-artifact@v4
         with:
-          name: sitescanner-mac
+          name: argus-mac
           path: |
             dist/*.dmg
             dist/*.zip
@@ -78,7 +93,7 @@ jobs:
       - run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: sitescanner-windows
+          name: argus-windows
           path: dist/*.exe
           if-no-files-found: error
 
@@ -104,4 +119,4 @@ jobs:
             echo "Release $TAG already exists. Bump the version in package.json first."; exit 1
           fi
           gh release create "$TAG" out/*.dmg out/*.zip out/*.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "SiteScanner ${TAG#v}" --generate-notes
+            --title "Argus ${TAG#v}" --generate-notes

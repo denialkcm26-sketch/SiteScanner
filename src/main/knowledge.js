@@ -11,12 +11,20 @@ const DIR = () => store.p('knowledge');
 const INDEX = () => path.join(DIR(), 'index.json');
 const idFor = url => crypto.createHash('sha1').update(url).digest('hex').slice(0, 10);
 
+// The default sources are built in: always listed first, in their own order, and they can't be removed.
+// Anything the user adds comes after them and can be removed.
+const fresh = s => ({ id: idFor(s.url), url: s.url, title: s.title, by: s.by, kind: kindOf(s.url), status: 'new', chars: 0, fetchedAt: null, error: null });
 function list() {
-  let idx = store.readJSON(INDEX(), null);
-  if (!idx) { // first run: start with the default sources
-    idx = DEFAULT_SOURCES.map(s => ({ id: idFor(s.url), url: s.url, title: s.title, by: s.by, kind: kindOf(s.url), status: 'new', chars: 0, fetchedAt: null, error: null }));
-    store.writeJSON(INDEX(), idx);
-  }
+  const old = store.readJSON(INDEX(), null) || [];
+  const byId = new Map(old.map(s => [s.id, s]));
+  const builtIn = DEFAULT_SOURCES.map(d => {
+    const f = fresh(d), had = byId.get(f.id);
+    return { ...(had || f), title: d.title, by: d.by, builtin: true };
+  });
+  const ids = new Set(builtIn.map(s => s.id));
+  const own = old.filter(s => !ids.has(s.id)).map(s => ({ ...s, builtin: false }));
+  const idx = [...builtIn, ...own];
+  if (JSON.stringify(idx) !== JSON.stringify(old)) store.writeJSON(INDEX(), idx);
   return idx;
 }
 function save(idx) { store.writeJSON(INDEX(), idx); }
@@ -38,7 +46,9 @@ function add(url, title) {
   idx.push(s); save(idx); return s;
 }
 function remove(id) {
-  save(list().filter(s => s.id !== id));
+  const idx = list(), s = idx.find(x => x.id === id);
+  if (s && s.builtin) throw new Error('Built-in sources are part of Argus and can’t be removed.');
+  save(idx.filter(x => x.id !== id));
   fs.rmSync(path.join(DIR(), id + '.txt'), { force: true });
 }
 function text(id) { try { return fs.readFileSync(path.join(DIR(), id + '.txt'), 'utf8'); } catch (e) { return ''; } }
@@ -71,7 +81,7 @@ async function fetchOne(id) {
 
 async function fetchRepo(net, url) {
   const [owner, repo] = new URL(url).pathname.split('/').filter(Boolean);
-  const res = await net.fetch(`https://api.github.com/repos/${owner}/${repo}/readme`, { headers: { Accept: 'application/vnd.github.raw', 'User-Agent': 'SiteScanner' } });
+  const res = await net.fetch(`https://api.github.com/repos/${owner}/${repo}/readme`, { headers: { Accept: 'application/vnd.github.raw', 'User-Agent': 'Argus' } });
   if (!res.ok) throw new Error(`GitHub answered with HTTP ${res.status} for this repository's README.`);
   const md = await res.text();
   return { title: `${owner}/${repo}`, text: md.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/<[^>]+>/g, ' ') };

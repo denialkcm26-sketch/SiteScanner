@@ -3,7 +3,7 @@
 // download(): saves the right installer for this computer to the Downloads folder, with progress.
 // install():  replaces the app and restarts it.
 //   Mac: the release's .zip holds the app. It is unpacked with ditto (keeps the signature), and a small
-//        script swaps it into place once SiteScanner has quit, then opens the new version.
+//        script swaps it into place once Argus has quit, then opens the new version.
 //   Windows: the installer runs silently into the same folder and starts the new version.
 const electron = () => require('electron'); // loaded when used, so the version helpers can be tested without Electron
 // Electron's own fs treats .asar files as folders, which breaks deleting or moving a downloaded app
@@ -49,7 +49,7 @@ async function check() {
   const { app, net } = electron();
   const { owner, name } = repo();
   const res = await net.fetch(`https://api.github.com/repos/${owner}/${name}/releases/latest`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'SiteScanner/' + app.getVersion() }
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Argus/' + app.getVersion() }
   });
   if (res.status === 404) throw new Error('No releases found. The repository may be private or have no published release yet.');
   if (!res.ok) throw new Error(`GitHub answered with HTTP ${res.status}.`);
@@ -103,7 +103,7 @@ async function download() {
   return dest;
 }
 
-// Where this copy of SiteScanner lives (Mac): /Applications/SiteScanner.app
+// Where this copy of Argus lives (Mac): /Applications/Argus.app
 function currentBundle() {
   return path.resolve(process.execPath, '..', '..', '..');
 }
@@ -113,10 +113,10 @@ function currentBundle() {
 function canSwapInPlace() {
   if (process.platform !== 'darwin') return { ok: true };
   const bundle = currentBundle();
-  if (!bundle.endsWith('.app')) return { ok: false, why: 'SiteScanner is not running from an app bundle.' };
-  if (bundle.includes('/AppTranslocation/') || bundle.startsWith('/Volumes/')) return { ok: false, why: 'SiteScanner is running from the disk image or Downloads. Move it to Applications first.' };
+  if (!bundle.endsWith('.app')) return { ok: false, why: 'Argus is not running from an app bundle.' };
+  if (bundle.includes('/AppTranslocation/') || bundle.startsWith('/Volumes/')) return { ok: false, why: 'Argus is running from the disk image or Downloads. Move it to Applications first.' };
   try { fs.accessSync(path.dirname(bundle), fs.constants.W_OK); fs.accessSync(bundle, fs.constants.W_OK); }
-  catch (e) { return { ok: false, why: `SiteScanner can't write to ${path.dirname(bundle)}.` }; }
+  catch (e) { return { ok: false, why: `Argus can't write to ${path.dirname(bundle)}.` }; }
   return { ok: true, bundle };
 }
 

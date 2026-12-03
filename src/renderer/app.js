@@ -1,4 +1,4 @@
-/* SiteScanner: the app's screens. Plain JavaScript, no build step. Talks to the main process only through window.ds (preload.js). */
+/* Argus (formerly SiteScanner): the app's screens. Plain JavaScript, no build step. Talks to the main process only through window.ds (preload.js). */
 'use strict';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -21,6 +21,7 @@ const I = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', up: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', ipad: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>',
   phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  files: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>'
 };
 const svg = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
@@ -76,7 +77,7 @@ function go(screen) {
   view.scrollTop = 0;
 }
 function render() {
-  ({ home: renderHome, scan: renderScan, review: renderReview, knowledge: renderKnowledge, settings: renderSettings, reports: renderReports })[S.screen]();
+  ({ home: renderHome, files: renderFiles, scan: renderScan, review: renderReview, knowledge: renderKnowledge, settings: renderSettings, reports: renderReports })[S.screen]();
 }
 const header = (title, sub, acts = '') => `<header class="head"><div style="min-width:0"><h1 class="title disp">${title}</h1><p class="sub">${sub}</p></div><div class="acts">${acts}</div></header>`;
 const providerPill = () => {
@@ -88,15 +89,17 @@ const noScan = what => `<section class="card empty"><p class="disp" style="font-
 // ---------------- home ----------------
 function renderHome() {
   const s = S.settings;
-  const last = S.scans.find(x => x.summary);
   const devs = Object.entries(S.info.devices).filter(([, d]) => !d.file).map(([k, d]) => `<button type="button" class="pill ${s.devices.includes(k) ? 'on' : ''}" data-act="toggleDevice" data-dev="${k}" aria-pressed="${s.devices.includes(k)}">${svg(k, 16)}${esc(d.label)} ${d.width}</button>`).join('');
   const run = S.running;
-  view.innerHTML = header('SiteScanner', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', providerPill()) + `
+  const webScans = S.scans.filter(x => x.kind !== 'files');
+  const last = webScans.find(x => x.summary);
+  const otherRun = run && run.kind === 'files';
+  view.innerHTML = header('Argus', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', providerPill()) + `
   <div class="row">
     <section class="card hero">
       <div class="eyebrow">New scan</div>
       <h2 class="disp">Find the design mistakes on any page</h2>
-      <p class="mut" style="margin:0 0 28px;font-size:16px;max-width:540px">Paste a link, or drop web files, images or PDFs. A real browser opens them at three screen sizes, marks every problem on the page and suggests a fix.</p>
+      <p class="mut" style="margin:0 0 28px;font-size:16px;max-width:540px">Paste a link or drop your web files. A real browser opens every page at three screen sizes, marks each problem and suggests a fix.</p>
       <form class="urlform" id="urlform">
         <label for="url" class="sr">Website address</label>${svg('link')}
         <input id="url" type="text" inputmode="url" placeholder="https://example.com" autocomplete="url" spellcheck="false" ${run ? 'disabled' : ''}>
@@ -104,28 +107,27 @@ function renderHome() {
       </form>
       <div class="drop" id="drop">
         <span class="up">${svg('up')}</span>
-        <span style="flex:1 1 220px;min-width:0"><span style="display:block;font-weight:600">Or scan files from your computer</span><span class="lbl">Drop a website (.zip or .html), images (PNG, JPEG, WebP, GIF, SVG) or PDFs here. Images and PDF pages are checked for contrast, small text, cramped edges, low resolution and more.</span></span>
-        <button type="button" class="ghost" data-act="pickFiles" ${run ? 'disabled' : ''}>Choose files</button>
+        <span style="flex:1 1 220px;min-width:0"><span style="display:block;font-weight:600">Or scan a website from your computer</span><span class="lbl">Drop a .zip of a site or .html files here. Checking images or PDFs? Use <a href="#" data-act="nav" data-to="files">Design files</a>.</span></span>
+        <button type="button" class="ghost" data-act="pickFiles" data-kind="web" ${run ? 'disabled' : ''}>Choose files</button>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px">
         ${devs}
         <label class="pill" style="cursor:default">Crawl <input id="limit" type="number" min="1" max="500" value="${s.crawlLimit}" style="width:52px;border:0;background:transparent;font:inherit;text-align:center" aria-label="Pages to crawl"> pages</label>
         <button type="button" class="pill" data-act="nav" data-to="settings">${svg('lock', 16)}${s.signins.length ? 'Signed in: ' + esc(s.signins.slice(0, 2).join(', ')) : 'Sign in to a site'}</button>
       </div>
-      ${run ? progressBlock() : ''}
+      ${run && !otherRun ? progressBlock() : otherRun ? otherRunNote('files') : ''}
     </section>
     <section class="card" style="flex:1 1 320px;padding:30px;display:flex;flex-direction:column;gap:18px">
-      ${last ? lastCard(last) : `<h2 class="h">Last scan</h2><p class="mut">Your scans will show up here.</p>`}
+      ${last ? lastCard(last) : `<h2 class="h">Last scan</h2><p class="mut">Your website scans will show up here.</p>`}
     </section>
   </div>
-  <section class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><h2 class="h">Recent scans</h2></div>
-    ${S.scans.length ? `<div style="overflow-x:auto"><div style="min-width:760px;display:flex;flex-direction:column;gap:10px">
-      <div class="lbl" style="display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.2fr) 90px;gap:16px;padding:0 16px"><span>Site</span><span>Crawled</span><span>Open</span><span>Score</span><span>Scanned</span><span></span></div>
-      ${S.scans.slice(0, 30).map(recentRow).join('')}</div></div>` : '<p class="mut">No scans yet.</p>'}
-  </section>`;
+  ${recentList(webScans, 'Recent website scans', 'Site', 'Crawled', 'No website scans yet.')}`;
   $('#urlform').addEventListener('submit', e => { e.preventDefault(); startScan({ url: $('#url').value.trim() }); });
   $('#limit').addEventListener('change', e => saveSettings({ crawlLimit: +e.target.value }));
+  wireDrop();
+  const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
+}
+function wireDrop() {
   const drop = $('#drop');
   ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
@@ -135,6 +137,48 @@ function renderHome() {
     const paths = [...e.dataTransfer.files].map(f => window.ds.local.pathFor(f)).filter(Boolean);
     if (paths.length) importAndScan(paths);
   });
+}
+const otherRunNote = where => `<div class="inner" style="margin-top:22px;padding:14px 18px;display:flex;align-items:center;gap:12px"><span class="spin"></span><span style="flex:1">${where === 'files' ? 'Checking design files' : 'Scanning a website'}: ${S.pct || 0}%</span><button class="pill sm" data-act="nav" data-to="${where}">See progress</button></div>`;
+function recentList(list, title, col1, col2, empty) {
+  return `<section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><h2 class="h">${title}</h2></div>
+    ${list.length ? `<div style="overflow-x:auto"><div style="min-width:760px;display:flex;flex-direction:column;gap:10px">
+      <div class="lbl" style="display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.2fr) 90px;gap:16px;padding:0 16px"><span>${col1}</span><span>${col2}</span><span>Open</span><span>Score</span><span>Scanned</span><span></span></div>
+      ${list.slice(0, 30).map(recentRow).join('')}</div></div>` : `<p class="mut">${empty}</p>`}
+  </section>`;
+}
+
+// ---------------- design files: images and PDFs ----------------
+function renderFiles() {
+  const s = S.settings, run = S.running;
+  const fileScans = S.scans.filter(x => x.kind === 'files');
+  const otherRun = run && run.kind !== 'files';
+  const ai = s.aiFileCheck !== false && s.provider !== 'copy';
+  view.innerHTML = header('Design files', 'Check social posts, banners, posters, slides and PDFs for design mistakes before they go out.', providerPill()) + `
+  <div class="row">
+    <section class="card hero">
+      <div class="eyebrow">New check</div>
+      <h2 class="disp">Find the mistakes in any image or PDF</h2>
+      <p class="mut" style="margin:0 0 24px;font-size:16px;max-width:560px">Drop your files and every image and PDF page is marked with what's wrong: contrast, tiny text, cramped edges, low resolution, overlaps and more.</p>
+      <div class="drop drop-lg" id="drop">
+        <span class="up">${svg('files')}</span>
+        <span style="flex:1 1 240px;min-width:0"><span style="display:block;font-weight:600;font-size:16px">Drop images or PDFs here</span><span class="lbl">PNG, JPEG, WebP, GIF, AVIF, BMP, SVG and PDF, or a .zip of them. Up to 300 files; PDFs up to 200 pages each.</span></span>
+        <button type="button" class="btn" data-act="pickFiles" data-kind="design" ${run ? 'disabled' : ''}>${svg('up', 18)}Choose files</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;align-items:center">
+        <button type="button" class="pill ${ai ? 'on' : ''}" data-act="toggleFileAI" aria-pressed="${ai}" ${s.provider === 'copy' ? 'disabled title="Set up an AI provider in Settings first"' : ''}>${svg('review', 16)}AI design check ${ai ? 'on' : 'off'}</button>
+        <span class="lbl">${ai ? `Also checks alignment, spacing, hierarchy and typos on up to ${s.aiFilePages || 20} pages, with ${esc(S.info.providers[s.provider].label)}.` : s.provider === 'copy' ? 'Add an AI key in Settings to also check alignment, spacing, hierarchy and typos.' : 'Only the automatic checks will run.'}</span>
+      </div>
+      ${run && !otherRun ? progressBlock() : otherRun ? otherRunNote('home') : ''}
+    </section>
+    <section class="card" style="flex:1 1 320px;padding:30px;display:flex;flex-direction:column;gap:16px">
+      <h2 class="h">What gets checked</h2>
+      ${[['Text', '#E5484D', 'Low contrast against its background, text too small to read'], ['Layout', '#C76B00', 'Content cramped against the edge, overlapping text, long lines, mixed page sizes'], ['Images', '#0A64F0', 'Low resolution for the size it is shown at, heavy files'], ['With AI', '#7C4DFF', 'Alignment, spacing, hierarchy, typos and inconsistent styles']].map(([t, c, d]) => `<div style="display:flex;gap:12px"><span class="dot" style="background:${c};margin-top:7px"></span><span><b style="display:block;font-size:14px">${t}</b><span class="mut" style="font-size:13px">${d}</span></span></div>`).join('')}
+      <p class="lbl" style="margin:auto 0 0">TIFF, HEIC, PSD, Figma and Sketch files: export them as PNG, JPEG or PDF first.</p>
+    </section>
+  </div>
+  ${recentList(fileScans, 'Recent design file checks', 'Files', 'Pages', 'No design files checked yet.')}`;
+  wireDrop();
   const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
 }
 // Scan progress: a bar with the percentage, and the step-by-step log folded away under "Details".
@@ -154,9 +198,9 @@ function progressBlock() {
 }
 // Update the progress block in place, so the bar moves smoothly and the open log keeps its scroll position.
 function updateProgress() {
-  if (S.screen !== 'home') return;
+  if (S.screen !== 'home' && S.screen !== 'files') return;
   const box = $('#scanprog');
-  if (!box) return renderHome();
+  if (!box) return render();
   const pct = S.pct || 0;
   $('#ppct').textContent = pct + '%';
   $('#pmsg').textContent = S.status || 'Starting…';
@@ -195,8 +239,8 @@ async function startScan(opts) {
   const limit = +($('#limit') ? $('#limit').value : S.settings.crawlLimit);
   await guard(async () => {
     const r = await window.ds.scan.start({ ...opts, url, limit: opts.limit || limit, devices: S.settings.devices });
-    S.running = r; S.log = ['Starting…']; S.pct = 0; S.status = 'Starting…'; S.errs = 0;
-    renderHome();
+    S.running = { ...r, kind: opts.files ? 'files' : 'web' }; S.log = ['Starting…']; S.pct = 0; S.status = 'Starting…'; S.errs = 0;
+    if (opts.files && S.screen !== 'files') go('files'); else if (!opts.files && S.screen !== 'home') go('home'); else render();
     const pb = $('#scanprog'); if (pb) pb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 }
@@ -549,22 +593,23 @@ function renderKnowledge() {
   <div class="row">
     <section class="card" style="flex:1.6 1 560px;display:flex;flex-direction:column;gap:18px">
       <form id="kbform" style="display:flex;flex-wrap:wrap;gap:10px"><label for="kburl" class="sr">Link to a principle, standard or guide</label>
-        <input id="kburl" class="field" type="url" placeholder="Paste a link to a web page, PDF or GitHub repo" style="flex:1 1 280px;border-radius:999px" required>
-        <button class="btn" type="submit">${svg('plus', 18)}Add source</button></form>
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="h">${S.kb.length} sources</h2>
+        <input id="kburl" class="field" type="url" placeholder="Add your own: paste a link to a web page, PDF or GitHub repo" style="flex:1 1 280px;border-radius:999px" required>
+        <button class="btn" type="submit">${svg('plus', 18)}Add your own</button></form>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="h">${S.kb.filter(k => k.builtin).length} built in · ${S.kb.filter(k => !k.builtin).length} of yours</h2>
         <div style="display:flex;gap:6px">${kinds.map(k => `<span class="tag"><span class="dot" style="background:${KC[k]}"></span>${k} ${S.kb.filter(x => x.kind === k).length}</span>`).join('')}</div></div>
       <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
       ${S.kb.map(k => `<li class="inner srcrow"><span class="kind" style="color:${KC[k.kind]}">${k.kind}</span>
-        <span style="min-width:0"><span style="display:block;font-weight:600;font-size:15px">${esc(k.title || k.url)}</span><span class="lbl" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k.by || '')} · <a href="#" data-act="ext" data-url="${esc(k.url)}">${esc(k.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</a>${k.chars ? ` · ${Math.round(k.chars / 1000)}k characters` : ''}</span>
+        <span style="min-width:0"><span style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(k.title || k.url)}</span>${k.builtin ? `<span class="tag" style="font-weight:500" title="Comes with Argus and can't be removed">${svg('lock', 12)} Built in</span>` : '<span class="tag" style="font-weight:500">Yours</span>'}</span><span class="lbl" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k.by || '')} · <a href="#" data-act="ext" data-url="${esc(k.url)}">${esc(k.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</a>${k.chars ? ` · ${Math.round(k.chars / 1000)}k characters` : ''}</span>
         ${k.status === 'error' ? `<span class="lbl" style="color:#b4232a;display:block">${esc(k.error)}</span>` : ''}</span>
         ${statusTag(k)}
-        <span style="display:flex;gap:6px">${k.status === 'ready' ? `<button class="icobtn" data-act="kbPreview" data-id="${k.id}" aria-label="Show the cached text of ${esc(k.title)}">${svg('eye', 18)}</button>` : ''}<button class="icobtn" data-act="kbFetch" data-id="${k.id}" aria-label="Fetch ${esc(k.title)} again">${svg('refresh', 18)}</button><button class="icobtn" data-act="kbRemove" data-id="${k.id}" aria-label="Remove ${esc(k.title)}">${svg('trash', 18)}</button></span>
+        <span style="display:flex;gap:6px">${k.status === 'ready' ? `<button class="icobtn" data-act="kbPreview" data-id="${k.id}" aria-label="Show the cached text of ${esc(k.title)}">${svg('eye', 18)}</button>` : ''}<button class="icobtn" data-act="kbFetch" data-id="${k.id}" aria-label="Fetch ${esc(k.title)} again">${svg('refresh', 18)}</button>${k.builtin ? '' : `<button class="icobtn" data-act="kbRemove" data-id="${k.id}" aria-label="Remove ${esc(k.title)}">${svg('trash', 18)}</button>`}</span>
         ${S.kbOpen[k.id] ? `<div class="preview">${esc(S.kbOpen[k.id])}…</div>` : ''}</li>`).join('')}
       </ul>
     </section>
     <aside class="card" style="flex:1 1 320px;display:flex;flex-direction:column;gap:16px">
       <h2 class="disp" style="margin:0;font-size:20px">How sources are used</h2>
       <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;line-height:1.55;color:var(--ink2)">
+        <li>The built-in sources come with Argus and can't be removed. Add your own brand guidelines or standards above; you can remove those any time.</li>
         <li>The app downloads each link once and keeps the readable text: web pages without menus and footers, PDFs page by page, GitHub repos by their README.</li>
         <li>The text is cached on this computer and refreshed only when you ask.</li>
         <li>For each review, the passages that match the page's problems are sent with the screenshots and findings.</li>
@@ -670,8 +715,8 @@ function updateBox() {
       <button class="ghost" data-act="ext" data-url="${esc(r.url)}">Release notes</button>
     </div>
     ${u.downloading || u.file ? `<div style="height:6px;border-radius:6px;background:rgba(10,100,240,.15)"><div style="height:6px;width:${u.file ? 100 : pct || 2}%;border-radius:6px;background:#0a64f0;transition:width .2s"></div></div>` : ''}
-    ${u.file && /\.dmg$/.test(u.file) ? '<p class="lbl" style="margin:0">This release can only be installed by hand: drag SiteScanner from the window that opens into Applications.</p>' : ''}
-    ${u.file && !/\.dmg$/.test(u.file) ? '<p class="lbl" style="margin:0">SiteScanner will close, update itself and open again. Your scans and settings are kept.</p>' : ''}
+    ${u.file && /\.dmg$/.test(u.file) ? '<p class="lbl" style="margin:0">This release can only be installed by hand: drag Argus from the window that opens into Applications.</p>' : ''}
+    ${u.file && !/\.dmg$/.test(u.file) ? '<p class="lbl" style="margin:0">Argus will close, update itself and open again. Your scans and settings are kept.</p>' : ''}
   </div>`;
 }
 function settingsMore() {
@@ -682,7 +727,7 @@ function settingsMore() {
   <div class="row">
     <section class="card" id="set-general" style="flex:1 1 420px">
       <h2 class="h" style="margin-bottom:4px">General</h2>
-      ${switchRow('openAtLogin', 'Open SiteScanner when I log in')}
+      ${switchRow('openAtLogin', 'Open Argus when I log in')}
       ${switchRow('notifyOnFinish', 'Notify me when a scan finishes', 'Shows a system notification when the app is in the background.')}
       <div class="setrow"><span style="font-weight:500">When the app opens, show</span><div class="seg"><button class="pill ${s.startScreen !== 'last' ? 'on' : ''}" data-act="startScreen" data-v="home">Home</button><button class="pill ${s.startScreen === 'last' ? 'on' : ''}" data-act="startScreen" data-v="last">Last scan</button></div></div>
     </section>
@@ -690,8 +735,8 @@ function settingsMore() {
       <h2 class="h">Appearance</h2>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
         ${themeTile('light', 'Light', 'linear-gradient(90deg,#b9d6ee,#eceff3)', '#ffffff', '#111316')}
-        ${themeTile('dark', 'Dark', 'linear-gradient(90deg,#16283a,#0d0f12)', '#1d2127', '#e8ebef')}
-        ${themeTile('system', 'System', 'linear-gradient(90deg,#b9d6ee 0%,#eceff3 50%,#16283a 50%,#0d0f12 100%)', '#c9ced6', '#111316')}
+        ${themeTile('dark', 'Dark', '#161617', '#1f1f21', '#ededee')}
+        ${themeTile('system', 'System', 'linear-gradient(90deg,#b9d6ee 0%,#eceff3 50%,#161617 50%,#161617 100%)', '#c9ced6', '#111316')}
       </div>
       <p class="lbl" style="margin:0">System follows your ${S.info.platform === 'darwin' ? 'Mac' : 'Windows'} setting and switches with it.</p>
     </section>
@@ -713,7 +758,7 @@ function settingsMore() {
   </div>
   <section class="card" id="set-about" style="display:flex;flex-wrap:wrap;align-items:center;gap:24px">
     <span style="filter:drop-shadow(0 8px 16px rgba(20,30,50,.25))">${(document.querySelector('.brand') ? document.querySelector('.brand').innerHTML : '').replace('width="46" height="46"', 'width="72" height="72"').replace(/id="([a-zA-Z]+)SB"/g, 'id="$1AB"').replace(/#([a-zA-Z]+)SB\)/g, '#$1AB)')}</span>
-    <div style="flex:1 1 280px;min-width:0"><h2 class="disp" style="margin:0;font-size:24px">SiteScanner</h2><p class="mut" style="margin:4px 0 0">Version ${esc(S.info.version)} · Finds design mistakes and gives UX advice grounded in your standards.</p>
+    <div style="flex:1 1 280px;min-width:0"><h2 class="disp" style="margin:0;font-size:24px">Argus <span style="font-weight:500;color:var(--mut)">· Design Scanner</span></h2><p class="mut" style="margin:4px 0 0">Version ${esc(S.info.version)} · Finds design mistakes and gives UX advice grounded in your standards.</p>
       <p class="lbl" style="margin:6px 0 0">${ab ? `Electron ${esc(ab.electron)} · Chromium ${esc(ab.chrome)} · ${esc(ab.platform)} ${esc(ab.arch)}. ` : ''}AI by Claude. Knowledge sources belong to their publishers.</p></div>
     ${ab && ab.repo ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" data-act="ext" data-url="${esc(ab.repo)}">GitHub repository</button><button class="ghost" data-act="ext" data-url="${esc(ab.repo)}/releases">Release notes</button><button class="ghost" data-act="ext" data-url="${esc(ab.repo)}/issues/new">Report a problem</button><button class="ghost" data-act="ext" data-url="${esc(ab.repo)}#open-source-licences">Open-source licences</button></div>` : ''}
   </section>`;
@@ -757,12 +802,13 @@ const actions = {
     if (!set.size) return toast('Keep at least one screen size.', true);
     saveSettings({ devices: Object.keys(S.info.devices).filter(k => set.has(k)) }).then(render);
   },
-  pickFiles: async () => { const paths = await window.ds.local.pick(); if (paths && paths.length) importAndScan(paths); },
+  pickFiles: async el => { const paths = await window.ds.local.pick(el && el.dataset.kind); if (paths && paths.length) importAndScan(paths); },
+  toggleFileAI: () => { saveSettings({ aiFileCheck: !(S.settings.aiFileCheck !== false) }).then(() => render()); },
   cancelScan: () => S.running && window.ds.scan.cancel(S.running.id),
   toggleLog: () => {
     S.showLog = !S.showLog;
     const lg = $('#log'), b = document.querySelector('[data-act=toggleLog]');
-    if (!lg || !b) return renderHome();
+    if (!lg || !b) return render();
     lg.hidden = !S.showLog; b.setAttribute('aria-expanded', S.showLog); updateProgress();
     if (S.showLog) lg.scrollTop = lg.scrollHeight;
   },
@@ -828,9 +874,9 @@ const actions = {
   },
   updInstall: el => guard(async () => {
     const r = await window.ds.update.install();
-    if (r.action === 'restart') toast('Installing the update. SiteScanner will open again in a moment.');
+    if (r.action === 'restart') toast('Installing the update. Argus will open again in a moment.');
     else if (r.action === 'manual') toast(r.why + ' The new version is shown in Finder: drag it into Applications.', true);
-    else if (r.action === 'dmg') toast('Drag SiteScanner into Applications to replace the old version.');
+    else if (r.action === 'dmg') toast('Drag Argus into Applications to replace the old version.');
   }, el),
   storageOpen: () => window.ds.storage.open(),
   storageClear: el => guard(async () => {
@@ -878,7 +924,7 @@ window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz
 
   window.ds.update.onStatus(r => {
     S.update = { ...(S.update || {}), latest: r, busy: false };
-    if (r.available) { note(`SiteScanner ${r.version} is available. Open Settings → Updates to install it.`, 'info'); toast(`Version ${r.version} is available. See Settings → Updates.`); }
+    if (r.available) { note(`Argus ${r.version} is available. Open Settings → Updates to install it.`, 'info'); toast(`Version ${r.version} is available. See Settings → Updates.`); }
     if (S.screen === 'settings') renderSettingsOnly();
   });
   window.ds.update.onProgress(p => {
@@ -892,7 +938,7 @@ window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz
       S.log.push(p.msg);
       if (p.error) S.errs = (S.errs || 0) + 1; else S.status = p.msg;
     }
-    if (p.failed) { S.running = null; toast(p.msg, true); note(p.msg, 'bad'); if (S.screen === 'home') renderHome(); return; }
+    if (p.failed) { S.running = null; toast(p.msg, true); note(p.msg, 'bad'); if (S.screen === 'home' || S.screen === 'files') render(); return; }
     updateProgress();
   });
   window.ds.scan.onDone(async p => {

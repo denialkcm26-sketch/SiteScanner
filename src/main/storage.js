@@ -1,4 +1,4 @@
-// Data and storage: how much space SiteScanner uses, and clearing parts of it.
+// Data and storage: how much space Argus uses, and clearing parts of it.
 // API keys (secrets.json), settings and your fix decisions (fixes.json) are never touched here.
 const fs = require('fs');
 const path = require('path');

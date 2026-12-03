@@ -15,6 +15,48 @@ const { FileScan } = require('./files');
 const { applyDecisions, score } = require('./issues');
 const { DEVICES, KINDS, CATEGORIES, PROVIDERS } = require('./defaults');
 
+// ---------- renamed from SiteScanner to Argus (1.3.0) ----------
+// Electron keeps data in a folder named after the app, so the new name would start empty. On first start,
+// move the old SiteScanner folder (scans, reports, settings, knowledge, saved sign-ins) to Argus's.
+// original-fs: Electron's own fs treats .asar files as folders, which can break moving them.
+const ofs = (() => { try { return require('original-fs'); } catch (e) { return fs; } })();
+function adoptOldData() {
+  const oldDir = path.join(app.getPath('appData'), 'SiteScanner');
+  const newDir = app.getPath('userData');
+  if (path.resolve(oldDir) === path.resolve(newDir) || !ofs.existsSync(oldDir)) return null;
+  if (ofs.existsSync(path.join(newDir, 'settings.json'))) return null; // already moved, or Argus has its own data
+  try {
+    if (!ofs.existsSync(newDir)) ofs.renameSync(oldDir, newDir);
+    else for (const n of ofs.readdirSync(oldDir)) {
+      const to = path.join(newDir, n);
+      if (!ofs.existsSync(to)) ofs.renameSync(path.join(oldDir, n), to);
+    }
+    return 'moved';
+  } catch (e) {
+    app.setPath('userData', oldDir); // couldn't move it: keep using the old folder where it is
+    return 'kept';
+  }
+}
+const ADOPTED = process.env.SITESCANNER_E2E ? null : adoptOldData();
+
+// Mac: an in-app update from SiteScanner replaces the app inside SiteScanner.app. Rename the bundle to
+// Argus.app (the Dock and Finder follow the rename) and start again from there.
+function renameBundle() {
+  if (process.platform !== 'darwin' || !app.isPackaged) return false;
+  const bundle = path.resolve(process.execPath, '..', '..', '..');
+  if (path.basename(bundle) !== 'SiteScanner.app') return false;
+  const target = path.join(path.dirname(bundle), 'Argus.app');
+  try {
+    if (ofs.existsSync(target)) return false;
+    ofs.accessSync(path.dirname(bundle), ofs.constants.W_OK);
+    ofs.renameSync(bundle, target);
+  } catch (e) { return false; }
+  app.relaunch({ execPath: path.join(target, 'Contents', 'MacOS', path.basename(process.execPath)) });
+  app.exit(0);
+  return true;
+}
+const RENAMING = renameBundle();
+
 // Screenshots are shown in the app through ds://, limited to the app's own data folder.
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ds', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -28,8 +70,8 @@ const running = new Map();
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 940, minWidth: 1024, minHeight: 700,
-    backgroundColor: '#eceff3',
-    title: 'SiteScanner',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#161617' : '#eceff3',
+    title: 'Argus',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: true }
   });
@@ -38,9 +80,10 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  if (RENAMING) return;
   // Present a plain Chrome browser to websites. The default user agent includes "Electron" and the app
   // name, which bot protection (Cloudflare, Akamai) blocks with HTTP 403 before the page can be scanned.
-  const ua = session.defaultSession.getUserAgent().replace(/\s(Electron|SiteScanner|sitescanner)\/\S+/g, '');
+  const ua = session.defaultSession.getUserAgent().replace(/\s(Electron|SiteScanner|sitescanner|Argus|argus)\/\S+/g, '');
   app.userAgentFallback = ua;
   for (const s of [session.defaultSession, session.fromPartition(PARTITION), session.fromPartition('knowledge')]) s.setUserAgent(ua);
   store.init(app.getPath('userData'));
@@ -116,15 +159,12 @@ handle('scan:start', opts => {
     .finally(() => running.delete(s.id));
   return { id: s.id, site: s.site };
 });
-handle('local:pick', async () => {
+handle('local:pick', async kind => {
+  const design = { name: 'Images and PDFs', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg', 'pdf', 'zip'] };
+  const web = { name: 'Websites (.zip, .html)', extensions: ['zip', 'html', 'htm'] };
   const r = await dialog.showOpenDialog(win, {
-    title: 'Choose a website, images or PDFs to scan',
-    filters: [
-      { name: 'Websites, images and PDFs', extensions: ['zip', 'html', 'htm', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg', 'pdf'] },
-      { name: 'Websites (.zip, .html)', extensions: ['zip', 'html', 'htm'] },
-      { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg'] },
-      { name: 'PDFs', extensions: ['pdf'] }
-    ],
+    title: kind === 'design' ? 'Choose images or PDFs to check' : 'Choose a website to scan (.zip or .html)',
+    filters: kind === 'design' ? [design] : kind === 'web' ? [web] : [web, design],
     properties: ['openFile', 'multiSelections', ...(process.platform === 'darwin' ? ['openDirectory'] : [])]
   });
   return r.canceled ? null : r.filePaths;

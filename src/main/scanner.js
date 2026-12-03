@@ -206,7 +206,7 @@ class Scan extends EventEmitter {
     const wc = this.win.webContents;
     await this.cdp('Emulation.setDeviceMetricsOverride', { width: d.width, height: d.height, deviceScaleFactor: 1, mobile: d.mobile });
     await this.cdp('Emulation.setTouchEmulationEnabled', { enabled: d.mobile, maxTouchPoints: d.mobile ? 5 : 1 });
-    wc.setUserAgent(d.ua || session.fromPartition(PARTITION).getUserAgent().replace(/\s(Electron|SiteScanner|sitescanner)\/\S+/g, ''));
+    wc.setUserAgent(d.ua || session.fromPartition(PARTITION).getUserAgent().replace(/\s(Electron|SiteScanner|sitescanner|Argus|argus)\/\S+/g, ''));
     const { status, finalUrl } = await this.load(url);
     this.sub = 0.3; this.tick();
     const js = (code, ms = 30000) => withTimeout(wc.executeJavaScript(code, true), ms, 'The page stopped responding while it was being checked.');

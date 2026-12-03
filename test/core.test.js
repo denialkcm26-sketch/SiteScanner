@@ -129,3 +129,24 @@ test('hidden files that Finder or Explorer add do not break the scan and report 
   require('../src/main/storage').usage && assert.doesNotThrow(() => require('../src/main/storage').usage());
   store.init(tmp);
 });
+
+test('built-in knowledge sources stay listed and cannot be removed; your own can', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-kb-'));
+  store.init(root);
+  const { DEFAULT_SOURCES } = require('../src/main/defaults');
+  let idx = knowledge.list();
+  assert.strictEqual(idx.filter(s => s.builtin).length, DEFAULT_SOURCES.length);
+  assert.throws(() => knowledge.remove(idx[0].id), /can’t be removed/);
+  const mine = knowledge.add('https://example.com/brand-guide.pdf', 'Our brand guide');
+  assert.strictEqual(knowledge.list().find(s => s.id === mine.id).builtin, false);
+  knowledge.remove(mine.id);
+  assert.ok(!knowledge.list().some(s => s.id === mine.id));
+  // an older index where a default had been deleted gets it back, and keeps the user's own
+  const old = knowledge.list().slice(1);
+  old.push({ id: 'abc', url: 'https://example.org/x', title: 'X', by: 'example.org', kind: 'Web', status: 'new' });
+  store.writeJSON(store.p('knowledge', 'index.json'), old);
+  idx = knowledge.list();
+  assert.strictEqual(idx.filter(s => s.builtin).length, DEFAULT_SOURCES.length);
+  assert.strictEqual(idx[idx.length - 1].id, 'abc');
+  store.init(tmp);
+});

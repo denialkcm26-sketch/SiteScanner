@@ -19,7 +19,7 @@ function asRule(sel, css) {
 
 function toCss(scan, issues) {
   const devs = scan.devices;
-  const out = [`/* SiteScanner fixes for ${scan.url}\n   Scan ${stamp(scan.startedAt)} · ${issues.filter(i => i.status === 'resolved').length} resolved mistakes.\n   Selectors come from the scanned pages; check them before adding this file to your site. */\n`];
+  const out = [`/* Argus fixes for ${scan.url}\n   Scan ${stamp(scan.startedAt)} · ${issues.filter(i => i.status === 'resolved').length} resolved mistakes.\n   Selectors come from the scanned pages; check them before adding this file to your site. */\n`];
   const all = [], media = {};
   for (const i of issues.filter(x => x.status === 'resolved')) {
     const d = i.devices.filter(x => x !== 'all');
@@ -42,7 +42,7 @@ function toCss(scan, issues) {
 
 function toMarkdown(scan, issues, sum, review) {
   const L = [];
-  L.push(`# SiteScanner report: ${scan.label || scan.url}`, '', `Scanned ${stamp(scan.startedAt)} · ${scan.pages.length} pages · ${scan.devices.map(d => DEVICES[d].label + ' ' + DEVICES[d].width).join(', ')}`, '');
+  L.push(`# Argus report: ${scan.label || scan.url}`, '', `Scanned ${stamp(scan.startedAt)} · ${scan.pages.length} pages · ${scan.devices.map(d => DEVICES[d].label + ' ' + DEVICES[d].width).join(', ')}`, '');
   L.push(`**Design score: ${sum.overall}/100** · ${sum.open} open · ${sum.resolved} resolved · ${sum.ignored} ignored`, '');
   L.push('| Group | Open |', '|---|---|', ...Object.entries(CATEGORIES).map(([c, n]) => `| ${n} | ${sum.categories[c] || 0} |`), '');
   if (review) {
@@ -105,7 +105,7 @@ function toHtml(scan, issues, sum, review) {
     ${review.redesign_ideas.length ? `<h3>Redesign ideas</h3><div class="grid">${review.redesign_ideas.map(r => `<article class="inner"><p class="eyebrow">${esc(r.section)}</p><p>${esc(r.idea)}${r.why ? ' ' + esc(r.why) : ''}</p><p class="src">${esc(r.source)}</p></article>`).join('')}</div>` : ''}
     <div class="two">${review.accessibility_notes.length ? `<div><h3>Accessibility notes</h3><ul>${review.accessibility_notes.map(r => `<li><b>${esc(r.severity)}</b> · ${esc(r.note)}<br><span class="src">${esc(r.source)}</span></li>`).join('')}</ul></div>` : ''}
     ${review.conversion_insights.length ? `<div><h3>Conversion insights</h3><ul>${review.conversion_insights.map(r => `<li>${esc(r.insight)}<br><span class="src">${esc(r.source)}</span></li>`).join('')}</ul></div>` : ''}</div></section>` : '';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SiteScanner · ${esc(scan.url)}</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Argus · ${esc(scan.url)}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font:15px/1.55 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111316;background:#eceff3}
 .wrap{max-width:1200px;margin:0 auto;padding:40px 24px;display:flex;flex-direction:column;gap:22px}
@@ -128,10 +128,10 @@ figcaption{font-size:12px;color:#5f6670;margin-top:6px}
 .st{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}.st.fails{background:#fdecec;color:#b4232a}.st.at_risk{background:#fff3e0;color:#8a4b00}.st.passes{background:#e3f6f3;color:#0b6e64}
 .dv{font-size:12px;color:#5f6670}.ok{font-size:12px;color:#0f7a54;font-weight:600}code{font-size:12px;color:#5f6670;word-break:break-all}pre{background:#eef4ff;color:#0a3fa0;border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;margin:8px 0 0}
 </style></head><body><div class="wrap">
-<section class="card"><p class="eyebrow">SiteScanner report</p><h1>${esc(scan.label || scan.url)}</h1><p class="mut">Scanned ${stamp(scan.startedAt)} · ${scan.pages.length} pages · ${scan.devices.map(d => esc(DEVICES[d].label) + ' ' + DEVICES[d].width).join(', ')}</p>
+<section class="card"><p class="eyebrow">Argus report</p><h1>${esc(scan.label || scan.url)}</h1><p class="mut">Scanned ${stamp(scan.startedAt)} · ${scan.pages.length} pages · ${scan.devices.map(d => esc(DEVICES[d].label) + ' ' + DEVICES[d].width).join(', ')}</p>
 <div class="scores"><div><b style="color:#0a64f0">${sum.overall}</b>design score</div><div><b>${sum.open}</b>open mistakes</div>${Object.entries(CATEGORIES).map(([c, n]) => `<div><b style="color:${COLORS[c]}">${sum.categories[c] || 0}</b>${esc(n)}</div>`).join('')}</div></section>
 ${rv}${pages}
-<p class="mut" style="text-align:center;font-size:12px">Made with SiteScanner</p></div></body></html>`;
+<p class="mut" style="text-align:center;font-size:12px">Made with Argus Design Scanner</p></div></body></html>`;
 }
 
 function exportScan(scan, issues, sum, review, format) {
