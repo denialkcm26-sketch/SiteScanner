@@ -290,11 +290,15 @@ label.lbl { display: block; margin-bottom: 6px; }
 :root { --ink: #111316; --ink2: #2a2e35; --mut: #5f6670; --raised: #fff; --track: rgba(17,19,22,.08); color-scheme: light dark; }
 
 /* ---------- dark appearance: follows Settings → Appearance (Electron sets prefers-color-scheme) ----------
-   Neutral charcoal, no colour wash: near-black ground, cards a step lighter with hairline borders,
+   Neutral charcoal with the light theme's wash in a blue-grey tone: near-black ground, cards a step lighter with hairline borders,
    quiet grey controls. Layout, shapes and the blue primary button are the same as in light. */
 @media (prefers-color-scheme: dark) {
   :root { --ink: #ededee; --ink2: #c8c8cc; --mut: #8f8f95; --raised: #232325; --track: rgba(255,255,255,.1); }
-  body { color: var(--ink); background: #161617; }
+  body { color: var(--ink);
+    background:
+      linear-gradient(90deg, rgba(118,136,156,.42) 0%, rgba(104,118,134,.28) 14%, rgba(86,94,104,.12) 34%, rgba(60,62,66,0) 55%),
+      radial-gradient(55% 45% at 12% 100%, rgba(150,124,112,.16), rgba(150,124,112,0) 70%),
+      radial-gradient(60% 60% at 90% 10%, rgba(255,255,255,.035), rgba(255,255,255,0) 70%), #161617; }
   a { color: #7fb0ff; }
   .card { background: #1c1c1e; border-color: #2a2a2d; box-shadow: none; }
   .inner { background: #222224; border-color: #2d2d30; }

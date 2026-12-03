@@ -204,7 +204,7 @@ function renderDashboard() {
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const stat = (label, value, sub, color) => `<div class="card stat"><span class="lbl">${label}</span><span class="disp" style="font-size:40px;line-height:1.05;color:${color || 'var(--ink)'}">${value}</span><span class="lbl">${sub}</span></div>`;
   const statusRow = (ok, title, sub, to) => `<button class="inner statusrow" data-act="nav" data-to="${to}"><span class="dot" style="background:${ok ? '#0f9488' : '#c76b00'};width:10px;height:10px"></span><span style="flex:1;min-width:0;text-align:left"><b style="display:block;font-size:14px">${title}</b><span class="lbl">${sub}</span></span>${svg('right', 16)}</button>`;
-  view.innerHTML = header(hello, 'What would you like Argus to look at today?', providerPill()) + askCard('home') + `
+  view.innerHTML = header(hello, 'What would you like Argus to look at today?', providerPill()) + `
   ${run ? `<section class="card dashrun" id="dashrun"><span class="spin"></span><span style="flex:1;min-width:0"><b style="display:block" id="drmsg">${esc(S.status || 'Starting…')}</b><span class="pbar" style="display:block;margin-top:10px"><i id="drbar" style="width:${S.pct || 0}%"></i></span></span><span class="disp ppct" id="drpct">${S.pct || 0}%</span><button class="pill sm" data-act="nav" data-to="${run.kind === 'files' ? 'files' : 'web'}">See details</button></section>` : ''}
   <div class="choose">
     <section class="card choice" data-tint="web">
@@ -228,6 +228,7 @@ function renderDashboard() {
       <div class="lbl" style="display:flex;flex-wrap:wrap;gap:6px 14px"><span>AI design check ${s.aiFileCheck !== false && s.provider !== 'copy' ? 'on' : 'off'}</span><a href="#" data-act="nav" data-to="files">More options</a></div>
     </section>
   </div>
+  ${askCard('home')}
   <div class="stats">
     ${stat('Average design score', avg == null ? '–' : avg, latest.length ? `from the latest scan of ${latest.length} ${latest.length === 1 ? 'site or file set' : 'sites and file sets'}` : 'run a scan to see it', avg != null && avg < 70 ? '#c76b00' : '#0a64f0')}
     ${stat('Open mistakes', latest.length ? sum('open') : '–', 'still to fix in your latest scans', '#e5484d')}
