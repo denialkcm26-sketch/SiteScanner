@@ -25,8 +25,9 @@ body.darwin::before { content: ''; position: fixed; top: 0; left: 0; right: 0; h
 .nav.on:hover { color: #fff; }
 .brand { width: 46px; height: 46px; flex: none; filter: drop-shadow(0 6px 12px rgba(20,30,50,.25)); }
 .brand svg { display: block; }
-#view { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 4px 6px 40px 2px; outline: 0; }
-body.darwin #view { padding-top: 10px; }
+#view { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 0 6px 40px 2px; outline: 0; }
+/* the page heading's first line sits level with the logo; on Mac the sidebar starts lower to clear the window buttons */
+body.darwin #view { padding-top: 32px; }
 
 /* building blocks */
 .card { background: rgba(255,255,255,.94); border: 1px solid #fff; border-radius: 26px; box-shadow: 0 1px 2px rgba(17,19,22,.03), 0 10px 30px rgba(60,80,110,.06); padding: 28px; min-width: 0; }
@@ -36,10 +37,13 @@ body.darwin #view { padding-top: 10px; }
 .mut { color: #5f6670; }
 .lbl { font-size: 12px; color: #5f6670; }
 .eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #5f6670; }
-h1.title { margin: 0; font-size: 34px; line-height: 1.15; }
+/* one 46px row (the logo's height): logo, back/forward arrows, title and the page's buttons share its centre line */
+h1.title { margin: 0; font-size: 34px; line-height: 46px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 h2.h { margin: 0; font-size: 18px; font-weight: 500; }
-.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 4px; }
-.head .sub { margin: 6px 0 0; color: #5f6670; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 2px 4px 4px; }
+.head .headmain { flex: 1 1 320px; }
+.head .acts { min-height: 46px; margin-top: -1px; }
+.head .sub { margin: 2px 0 0; color: #5f6670; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 26px; border-radius: 999px; border: 0; background: #0a64f0; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; white-space: nowrap; box-shadow: 0 8px 22px rgba(10,100,240,.28), inset 0 1px 0 rgba(255,255,255,.25); }
@@ -168,6 +172,7 @@ label.lbl { display: block; margin-bottom: 6px; }
 @media (max-height: 820px) {
   .side { gap: 8px; padding-bottom: 16px; }
   .side .gap1 { max-height: 60px; }
+  .head { padding-top: 0; }
   .nav, .brand { width: 42px; height: 42px; }
   .brand svg { width: 42px; height: 42px; }
 }
@@ -175,6 +180,8 @@ label.lbl { display: block; margin-bottom: 6px; }
   .app { padding-top: 16px; }
   .side { gap: 6px; padding-bottom: 12px; }
   body.darwin .side { padding-top: 30px; }
+  .side { padding-top: 4px; }
+  body.darwin #view { padding-top: 26px; }
   .side .gap1 { max-height: 24px; }
   .nav, .brand { width: 38px; height: 38px; }
   .brand svg { width: 38px; height: 38px; }
@@ -184,7 +191,7 @@ label.lbl { display: block; margin-bottom: 6px; }
 /* back and forward: small round arrows beside the page title */
 .headmain { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
 /* the arrows sit beside the title line; title and subtitle share one left edge */
-.histnav { display: inline-flex; gap: 6px; flex: none; margin-top: 4px; }
+.histnav { display: inline-flex; gap: 6px; flex: none; margin-top: 7px; }
 .hbtn { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #fff; border: 1px solid #e3e6eb; color: #2a2e35; cursor: pointer; padding: 0; box-shadow: 0 1px 2px rgba(17,19,22,.04); }
 .hbtn:hover:not(:disabled) { color: #0a64f0; border-color: #c7ccd4; }
 .hbtn:disabled { opacity: .35; cursor: default; }

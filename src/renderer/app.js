@@ -103,7 +103,7 @@ function go(screen, opts = {}) {
 function render() {
   ({ home: renderDashboard, web: renderHome, files: renderFiles, scan: renderScan, review: renderReview, knowledge: renderKnowledge, settings: renderSettings, reports: renderReports })[S.screen]();
 }
-const header = (title, sub, acts = '') => `<header class="head"><div class="headmain">${histNav()}<div style="min-width:0"><h1 class="title disp">${title}</h1><p class="sub">${sub}</p></div></div><div class="acts">${acts}</div></header>`;
+const header = (title, sub, acts = '') => `<header class="head"><div class="headmain">${histNav()}<div style="min-width:0"><h1 class="title disp" title="${String(title).replace(/<[^>]*>/g, '')}">${title}</h1><p class="sub">${sub}</p></div></div><div class="acts">${acts}</div></header>`;
 const providerPill = () => {
   const p = S.settings.provider, m = S.settings.models[p];
   return `<button class="pill" data-act="nav" data-to="settings"><span class="dot" style="background:${p === 'copy' ? '#c76b00' : '#0a64f0'}"></span>${esc(S.info.providers[p].label)}${m ? ' · ' + esc(m) : ''}</button>`;
