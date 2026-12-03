@@ -415,7 +415,7 @@ body.darwin #welcome .winner { padding-top: 44px; }
 .wfact p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--mut, #5f6670); }
 .wfact .linkbtn { margin-top: 8px; padding: 0; }
 .wicon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: #111316; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.15); }
-.wfoot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; position: sticky; bottom: 0; margin: 0 -40px -36px; padding: 14px 40px 18px; border-image: conic-gradient(rgba(235,237,240,.9) 0 0) fill 0 // 0 100vw; backdrop-filter: blur(8px); box-shadow: 0 -1px 0 rgba(17,19,22,.06); }
+.wfoot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; position: sticky; bottom: 0; margin: 0 -40px -36px; padding: 14px 40px 18px; border-image: conic-gradient(rgba(235,237,240,.9) 0 0) fill 0 // 0 100vw; backdrop-filter: blur(8px); }
 .btn.big { height: 52px; padding: 0 26px; font-size: 16px; }
 body.welcoming .app > *:not(#welcome) { visibility: hidden; }
 
@@ -462,7 +462,7 @@ body.welcoming .app > *:not(#welcome) { visibility: hidden; }
   .wtile[data-tint="files"] { --tint-soft: #15290f; --tint-ink: #92d878; }
   .wtile[data-tint="argus"] { --tint-soft: #0f1d36; --tint-ink: #8db6ff; }
   .wfact { background: #1c1c1e; border-color: #2a2a2d; }
-  .wfoot { border-image: conic-gradient(rgba(22,22,23,.9) 0 0) fill 0 // 0 100vw; box-shadow: 0 -1px 0 rgba(255,255,255,.06); }
+  .wfoot { border-image: conic-gradient(rgba(22,22,23,.9) 0 0) fill 0 // 0 100vw; }
   .wicon { background: #2c2c2f; }
   .aitag { background: #16284a; color: #8db6ff; }
   .modalbg { background: rgba(0,0,0,.55); }
