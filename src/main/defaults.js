@@ -56,6 +56,7 @@ const KINDS = {
   'ai-typo': { label: 'Spelling or typo', cat: 'text', weight: 3 },
   'ai-consistency': { label: 'Inconsistent style', cat: 'layout', weight: 1 },
   'ai-image': { label: 'Image quality', cat: 'media', weight: 2 },
+  'ai-brand': { label: 'Off-brand', cat: 'layout', weight: 2 },
   'ai-other': { label: 'Design issue', cat: 'layout', weight: 1 }
 };
 
@@ -100,6 +101,7 @@ const KIND_TERMS = {
   'ai-typo': ['language', 'readable', 'content', 'error'],
   'ai-consistency': ['consistent', 'consistency', 'visual design', 'style'],
   'ai-image': ['images', 'quality', 'non-text content'],
+  'ai-brand': ['brand', 'logo', 'colour', 'color', 'typeface', 'font', 'tone of voice'],
   'ai-other': ['visual design', 'usability', 'aesthetic']
 };
 
@@ -148,7 +150,11 @@ const DEFAULT_SETTINGS = {
   theme: 'light',
   // Updates
   autoUpdate: true,
-  lastUpdateCheck: null
+  lastUpdateCheck: null,
+  // Help: the welcome screen on first run, tutorials, help buttons and "What's new" after updates
+  tips: true,
+  welcomeSeen: false,
+  seenVersion: null
 };
 
 module.exports = { DEVICES, DEVICE_MEDIA, KINDS, CATEGORIES, KIND_TERMS, DEFAULT_SOURCES, PROVIDERS, DEFAULT_SETTINGS };

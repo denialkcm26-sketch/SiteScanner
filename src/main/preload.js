@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('ds', {
   kb: {
     list: () => call('kb:list'),
     add: (url, title) => call('kb:add', url, title),
+    addFile: () => call('kb:addFile'),
+    brand: (id, on) => call('kb:brand', id, on),
     remove: id => call('kb:remove', id),
     fetch: id => call('kb:fetch', id),
     preview: id => call('kb:preview', id)

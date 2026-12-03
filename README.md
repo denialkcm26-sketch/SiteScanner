@@ -53,6 +53,12 @@ The updater only works while the repository is public, because it reads releases
 
 ## Using it
 
+**Welcome screen.** The first time Argus opens it shows what each feature does: Websites, Design files and Ask Argus, plus brand guidelines, optional AI and the research the checks are based on. Click the Argus logo at the top of the sidebar to see it again.
+
+**Tutorials.** Each feature has a 5-step tour that highlights the real buttons: Getting around, Check a website, Check images and PDFs, Ask Argus and Use your brand guidelines. Start one with **How it works** at the top of a screen, or from **Settings → Tutorials and help**. After an update, a short **What's new** appears. Switch off **Show tips and tutorials** to hide the How it works buttons and the What's new window; the tours stay available in Settings.
+
+**Brand guidelines.** In **Knowledge sources**, press **Upload a file** to add your brand guide or any design rules (PDF, .txt or .md), or add a link. Switch on **Brand guidelines** for the sources your designs must follow. Every AI check then gets those first and reports what doesn't follow them as **Off-brand**, citing the guideline. Ask Argus understands requests like "does this follow our brand guidelines?".
+
 **Home** is a dashboard: choose what to scan (a website or design files), see a scan's progress, your average design score, open and fixed mistakes, your latest website scans and design file checks, which mistake groups need attention, and the status of the AI key, knowledge sources and updates.
 
 **Ask Argus** (its own sidebar item, and a chat on Home, Websites and Design files) runs a focused scan. Use the **+** button in the message box to attach a link, images or PDFs, or website files, then say what you want checked. Say what you want checked in plain words, for example "only typos and words left alone on the last line" or "are all the images sharp?". Argus answers with a plan: the automatic checks it keeps and what the AI will look for. Everything else is left out of the results. With an AI key, Claude writes the plan and checks things the automatic checks can't measure (typos, spacing, alignment, capitalisation, image quality); typos on websites are marked on the exact words. Without a key, keyword rules pick the automatic checks.

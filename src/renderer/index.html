@@ -10,7 +10,7 @@
 <body>
 <div class="app">
   <nav class="side" aria-label="Main">
-    <div class="brand" aria-hidden="true"><svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true" class="gmark"><defs>
+    <button class="brand" data-act="welcome" aria-label="Argus: welcome and features" title="Welcome to Argus"><svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true" class="gmark"><defs>
     <linearGradient id="tSB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2b2e"/><stop offset=".55" stop-color="#121213"/><stop offset="1" stop-color="#050506"/></linearGradient>
     <radialGradient id="tgSB" cx=".62" cy=".42" r=".6"><stop offset="0" stop-color="#3b86ff" stop-opacity=".34"/><stop offset="1" stop-color="#3b86ff" stop-opacity="0"/></radialGradient>
     <linearGradient id="rimSB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".42"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".08"/><stop offset="1" stop-color="#ffffff" stop-opacity=".22"/></linearGradient>
@@ -36,7 +36,7 @@
   </g>
   <rect x=".6" y=".6" width="98.8" height="98.8" rx="25.4" fill="none" stroke="url(#rimSB)" stroke-width="1.2"/>
   <rect x="2.2" y="2.2" width="95.6" height="95.6" rx="24" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="1"/>
-</svg></div>
+</svg></button>
     <div class="gap1"></div>
     <button class="nav" data-go="home" aria-label="Home" title="Home"></button>
     <button class="nav" data-go="web" aria-label="Websites" title="Websites"></button>
@@ -55,5 +55,6 @@
 <div id="activity" class="card" role="dialog" aria-label="Notifications" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
+<script src="help.js"></script>
 </body>
 </html>

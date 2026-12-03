@@ -165,3 +165,26 @@ test('focused scans: plain requests become a plan of checks', () => {
   assert.strictEqual(focus.clean({ kinds: ['not-a-check'], ai: [] }), null, 'nothing valid means no focus');
   assert.deepStrictEqual(focus.clean({ kinds: ['contrast', 'ai-typo', 'nope'], ai: [' x '] }).kinds, ['contrast'], 'only automatic checks are kept as kinds');
 });
+
+test('brand guidelines: a file you add is read, can be marked as brand guidelines, and is always sent first', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-brand-'));
+  store.init(root);
+  const file = path.join(root, 'Northwind brand guidelines.md');
+  fs.writeFileSync(file, '# Northwind brand guidelines\n\n## Colours\n\nPrimary colour is Forest #1f4d3a. Never put text on the orange accent.\n\n## Type\n\nHeadings use Fraunces Bold. Body text uses Inter Regular at 16px or larger.\n\n## Logo\n\nKeep clear space equal to the height of the N around the logo.');
+  const s = await knowledge.addFile(file);
+  assert.strictEqual(s.kind, 'File'); assert.strictEqual(s.status, 'ready');
+  assert.strictEqual(s.brand, true, 'a file named like brand guidelines starts switched on');
+  await assert.rejects(() => knowledge.addFile(file), /already in your sources/);
+  const builtin = knowledge.list().find(x => x.builtin);
+  assert.throws(() => knowledge.setBrand(builtin.id, true), /not brand guidelines/);
+  // the built-in sources have no cached text here, so only the brand file can be picked; it comes first even for unrelated mistakes
+  let k = knowledge.passages([{ kind: 'tap-target', page: '/' }], null, 20000);
+  assert.ok(k.passages.length && /Forest #1f4d3a/.test(k.passages[0].text));
+  assert.deepStrictEqual(k.brand.map(b => b.title), ['Northwind brand guidelines']);
+  knowledge.setBrand(s.id, false);
+  k = knowledge.passages([{ kind: 'tap-target', page: '/' }], null, 20000);
+  assert.deepStrictEqual(k.brand, [], 'switched off, it is only used where it matches');
+  const focus = require('../src/main/focus');
+  assert.ok(focus.ruleBased([{ role: 'user', text: 'does this poster follow our brand guidelines?' }]).ai.some(a => /brand guidelines/.test(a)));
+  store.init(tmp);
+});

@@ -229,6 +229,18 @@ handle('ai:test', () => ai.test());
 // ---------- knowledge ----------
 handle('kb:list', () => knowledge.list());
 handle('kb:add', (url, title) => knowledge.add(url, title));
+handle('kb:addFile', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Choose brand guidelines or design rules',
+    filters: [{ name: 'PDF, text or Markdown', extensions: ['pdf', 'txt', 'md', 'markdown'] }],
+    properties: ['openFile', 'multiSelections']
+  });
+  if (r.canceled) return [];
+  const out = [];
+  for (const f of r.filePaths) out.push(await knowledge.addFile(f));
+  return out;
+});
+handle('kb:brand', (id, on) => knowledge.setBrand(id, on));
 handle('kb:remove', id => { knowledge.remove(id); return knowledge.list(); });
 handle('kb:fetch', id => knowledge.fetchOne(id));
 handle('kb:preview', id => knowledge.text(id).slice(0, 4000));
@@ -236,14 +248,15 @@ handle('kb:preview', id => knowledge.text(id).slice(0, 4000));
 // ---------- settings ----------
 handle('settings:get', () => ({ settings: store.getSettings(), secrets: secrets.describe() }));
 handle('settings:save', patch => {
-  const ok = ['provider', 'models', 'bedrock', 'vertex', 'foundry', 'crawlLimit', 'devices', 'fullPage', 'openAtLogin', 'notifyOnFinish', 'startScreen', 'theme', 'autoUpdate', 'aiFileCheck', 'aiFilePages'];
+  const ok = ['provider', 'models', 'bedrock', 'vertex', 'foundry', 'crawlLimit', 'devices', 'fullPage', 'openAtLogin', 'notifyOnFinish', 'startScreen', 'theme', 'autoUpdate', 'aiFileCheck', 'aiFilePages', 'tips', 'welcomeSeen', 'seenVersion'];
   const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => ok.includes(k)));
   if (clean.provider && !PROVIDERS[clean.provider]) delete clean.provider;
   if (clean.crawlLimit) clean.crawlLimit = Math.max(1, Math.min(500, parseInt(clean.crawlLimit, 10) || 20));
   if ('aiFilePages' in clean) clean.aiFilePages = Math.max(1, Math.min(200, parseInt(clean.aiFilePages, 10) || 20));
   if ('theme' in clean) { if (!['light', 'dark', 'system'].includes(clean.theme)) delete clean.theme; else nativeTheme.themeSource = clean.theme; }
   if ('startScreen' in clean && !['home', 'last'].includes(clean.startScreen)) delete clean.startScreen;
-  for (const k of ['openAtLogin', 'notifyOnFinish', 'autoUpdate', 'fullPage', 'aiFileCheck']) if (k in clean) clean[k] = !!clean[k];
+  for (const k of ['openAtLogin', 'notifyOnFinish', 'autoUpdate', 'fullPage', 'aiFileCheck', 'tips', 'welcomeSeen']) if (k in clean) clean[k] = !!clean[k];
+  if ('seenVersion' in clean) clean.seenVersion = /^\d+\.\d+\.\d+$/.test(String(clean.seenVersion)) ? String(clean.seenVersion) : null;
   if ('openAtLogin' in clean) app.setLoginItemSettings({ openAtLogin: clean.openAtLogin });
   return store.saveSettings(clean);
 });

@@ -1,6 +1,8 @@
 // Knowledge sources: links to UX/UI principles, standards and laws.
 // Each link is downloaded once, turned into plain readable text and cached in the data folder.
 // For a review, the passages that best match the page's problems are picked and sent with it.
+// Files can be added too (PDF, text, Markdown), and any of your own sources can be marked as brand guidelines:
+// those are always sent first, so every AI check compares the design with them.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -32,6 +34,7 @@ function update(id, patch) { const idx = list(); const i = idx.findIndex(s => s.
 
 function kindOf(url) {
   const u = new URL(url);
+  if (u.protocol === 'file:') return 'File';
   if (/^(www\.)?github\.com$/.test(u.hostname) && u.pathname.split('/').filter(Boolean).length >= 2) return 'Repo';
   if (/\.pdf$/i.test(u.pathname)) return 'PDF';
   return 'Web';
@@ -44,6 +47,32 @@ function add(url, title) {
   if (idx.some(s => s.url === u.href)) throw new Error('That link is already in your sources.');
   const s = { id: idFor(u.href), url: u.href, title: title || '', by: u.hostname.replace(/^www\./, ''), kind: kindOf(u.href), status: 'new', chars: 0, fetchedAt: null, error: null };
   idx.push(s); save(idx); return s;
+}
+// A file from this computer: read now, cached like a link. Re-reading picks up a newer copy at the same place.
+async function readFile(file) {
+  const buf = fs.readFileSync(file);
+  if (/\.pdf$/i.test(file)) return readPdf(buf);
+  return { title: '', text: buf.toString('utf8') };
+}
+async function addFile(file) {
+  const { pathToFileURL } = require('url');
+  const href = pathToFileURL(file).href;
+  const idx = list();
+  if (idx.some(s => s.url === href)) throw new Error(`${path.basename(file)} is already in your sources.`);
+  if (!/\.(pdf|txt|md|markdown)$/i.test(file)) throw new Error('Add a PDF, a .txt or a .md file.');
+  const out = await readFile(file);
+  const body = tidy(out.text);
+  if (body.length < 40) throw new Error(`Almost no readable text came out of ${path.basename(file)}. If it is a scanned PDF, add a version with real text.`);
+  const s = { id: idFor(href), url: href, title: out.title || path.basename(file).replace(/\.[^.]+$/, ''), by: 'File on this computer', kind: 'File', status: 'ready', chars: body.length, fetchedAt: new Date().toISOString(), error: null, brand: /brand|guideline|style.?guide|identity/i.test(path.basename(file)) };
+  fs.mkdirSync(DIR(), { recursive: true });
+  fs.writeFileSync(path.join(DIR(), s.id + '.txt'), body);
+  idx.push(s); save(idx); return s;
+}
+function setBrand(id, on) {
+  const s = list().find(x => x.id === id);
+  if (!s) throw new Error('Source not found.');
+  if (s.builtin) throw new Error('Built-in sources are standards, not brand guidelines.');
+  return update(id, { brand: !!on });
 }
 function remove(id) {
   const idx = list(), s = idx.find(x => x.id === id);
@@ -62,6 +91,12 @@ async function fetchOne(id) {
   try {
     let out;
     if (src.kind === 'Repo') out = await fetchRepo(net, src.url);
+    else if (src.kind === 'File') {
+      const { fileURLToPath } = require('url');
+      const file = fileURLToPath(src.url);
+      if (!fs.existsSync(file)) throw new Error('The file is no longer where it was. The cached copy is gone too, so add the file again.');
+      out = await readFile(file);
+    }
     else {
       const res = await net.fetch(src.url, { redirect: 'follow', headers: { Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8' } });
       if (!res.ok) throw new Error(`The site answered with HTTP ${res.status}.`);
@@ -168,14 +203,19 @@ function passages(issues, outline, budget = 40000) {
   });
   const picked = [], used = new Set(); let size = 0;
   const take = p => { if (used.has(p) || size + p.text.length > budget) return false; picked.push(p); used.add(p); size += p.text.length; return true; };
+  // brand guidelines go first, from the start of each document, up to about 40% of the budget
+  const brandIds = new Set(ready.filter(s => s.brand && !s.builtin).map(s => s.id));
+  const brandBudget = Math.min(16000, Math.round(budget * 0.4));
+  for (const p of all.filter(p => brandIds.has(p.source.id))) { if (size + p.text.length > brandBudget) break; take(p); }
   const bySource = {};
   for (const p of all) if (p.score > 0 && (!bySource[p.sid] || p.score > bySource[p.sid].score)) bySource[p.sid] = p;
   Object.values(bySource).sort((a, b) => b.score - a.score).forEach(take);
   all.filter(p => p.score > 0).sort((a, b) => b.score - a.score).forEach(take);
   return {
     sources: ready.map((s, i) => ({ sid: 'S' + (i + 1), title: s.title, url: s.url })),
-    passages: picked.map(p => ({ sid: p.sid, title: p.source.title, heading: p.heading, text: p.text }))
+    passages: picked.map(p => ({ sid: p.sid, title: p.source.title, heading: p.heading, text: p.text })),
+    brand: ready.map((s, i) => ({ sid: 'S' + (i + 1), title: s.title, brand: brandIds.has(s.id) })).filter(s => s.brand && picked.some(p => p.sid === s.sid)).map(({ sid, title }) => ({ sid, title }))
   };
 }
 
-module.exports = { list, add, remove, fetchOne, text, chunk, queryTerms, passages, kindOf, tidy };
+module.exports = { list, add, addFile, setBrand, remove, fetchOne, text, chunk, queryTerms, passages, kindOf, tidy };

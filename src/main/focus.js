@@ -19,7 +19,8 @@ const AI = {
   align: 'Elements out of alignment with each other or with the layout grid',
   hierarchy: 'Headings and text where the visual hierarchy is unclear',
   consistency: 'Inconsistent fonts, sizes, colours or styles for the same kind of element',
-  caps: 'Inconsistent capitalisation and punctuation in headings, buttons and labels'
+  caps: 'Inconsistent capitalisation and punctuation in headings, buttons and labels',
+  brand: 'Anything that does not follow the brand guidelines: colours, fonts, logo use, spacing, imagery and tone of voice'
 };
 const RULES = [
   [/\b(typos?|spell\w*|grammar|misspel\w*|wording|proofread\w*)\b/i, [], [AI.typos]],
@@ -42,6 +43,7 @@ const RULES = [
   [/\b(hierarch\w*|headings?|headlines?|titles?)\b/i, ['hero-lines', 'lone-word'], [AI.hierarchy]],
   [/\b(consisten\w*|fonts?|typefaces?|colou?rs?|styles?)\b/i, [], [AI.consistency]],
   [/\b(capital\w*|uppercase|punctuation)\b/i, [], [AI.caps]],
+  [/\b(brand\w*|guidelines?|style ?guides?|logos?|on.?brand|off.?brand)\b/i, [], [AI.brand]],
   [/\bhero\b/i, ['hero-lines'], []],
   [/\bempty\b/i, ['empty-box'], []],
   [/\b(fade\w*|faded|animation)\b/i, ['faded'], []],

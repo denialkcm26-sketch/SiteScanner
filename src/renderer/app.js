@@ -23,6 +23,7 @@ const I = {
   phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   chat: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4V16h0A1.5 1.5 0 0 1 4 14.5z"/><path d="M8.5 9h7M8.5 12h4.5"/>',
   send: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><path d="M12 17h.01" stroke-width="2.4"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   web: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M3 9h18"/><path d="M6 6.8h.01M8.5 6.8h.01M11 6.8h.01" stroke-width="2.4"/><path d="M7 13.5h6M7 16h10" opacity=".7"/>',
   argus: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5z"/><circle cx="12" cy="10" r="2.6"/><path d="M12 10h.01" stroke-width="2.6"/>',
@@ -129,7 +130,7 @@ function renderHome() {
   const webScans = S.scans.filter(x => x.kind !== 'files');
   const last = webScans.find(x => x.summary);
   const otherRun = run && run.kind === 'files';
-  view.innerHTML = header('Websites', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', providerPill()) + `
+  view.innerHTML = header('Websites', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', helpPill('web') + providerPill()) + `
   <div class="row">
     <section class="card hero">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">${featureLogo('web', 40, 'hw')}<div class="eyebrow">Website scan</div></div>
@@ -204,7 +205,7 @@ function renderDashboard() {
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const stat = (label, value, sub, color) => `<div class="card stat"><span class="lbl">${label}</span><span class="disp" style="font-size:40px;line-height:1.05;color:${color || 'var(--ink)'}">${value}</span><span class="lbl">${sub}</span></div>`;
   const statusRow = (ok, title, sub, to) => `<button class="inner statusrow" data-act="nav" data-to="${to}"><span class="dot" style="background:${ok ? '#0f9488' : '#c76b00'};width:10px;height:10px"></span><span style="flex:1;min-width:0;text-align:left"><b style="display:block;font-size:14px">${title}</b><span class="lbl">${sub}</span></span>${svg('right', 16)}</button>`;
-  view.innerHTML = header(hello, 'What would you like Argus to look at today?', providerPill()) + `
+  view.innerHTML = header(hello, 'What would you like Argus to look at today?', helpPill('start') + providerPill()) + `
   ${run ? `<section class="card dashrun" id="dashrun"><span class="spin"></span><span style="flex:1;min-width:0"><b style="display:block" id="drmsg">${esc(S.status || 'Starting…')}</b><span class="pbar" style="display:block;margin-top:10px"><i id="drbar" style="width:${S.pct || 0}%"></i></span></span><span class="disp ppct" id="drpct">${S.pct || 0}%</span><button class="pill sm" data-act="nav" data-to="${run.kind === 'files' ? 'files' : 'web'}">See details</button></section>` : ''}
   <div class="choose">
     <section class="card choice" data-tint="web">
@@ -519,7 +520,7 @@ function renderFiles() {
   const fileScans = S.scans.filter(x => x.kind === 'files');
   const otherRun = run && run.kind !== 'files';
   const ai = s.aiFileCheck !== false && s.provider !== 'copy';
-  view.innerHTML = header('Design files', 'Check social posts, banners, posters, slides and PDFs for design mistakes before they go out.', providerPill()) + `
+  view.innerHTML = header('Design files', 'Check social posts, banners, posters, slides and PDFs for design mistakes before they go out.', helpPill('files') + providerPill()) + `
   <div class="row">
     <section class="card hero">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">${featureLogo('files', 40, 'hf')}<div class="eyebrow">Design file check</div></div>
@@ -553,7 +554,7 @@ function renderFiles() {
 function renderArgus() {
   const focused = S.scans.filter(x => x.focus);
   const run = S.running;
-  view.innerHTML = header('Ask Argus', 'Attach a link or files, say what you want checked, and Argus looks only for that.', providerPill()) + `
+  view.innerHTML = header('Ask Argus', 'Attach a link or files, say what you want checked, and Argus looks only for that.', helpPill('argus') + providerPill()) + `
   ${run ? `<section class="card dashrun" id="dashrun"><span class="spin"></span><span style="flex:1;min-width:0"><b style="display:block" id="drmsg">${esc(S.status || 'Starting…')}</b><span class="pbar" style="display:block;margin-top:10px"><i id="drbar" style="width:${S.pct || 0}%"></i></span></span><span class="disp ppct" id="drpct">${S.pct || 0}%</span><button class="pill sm" data-act="nav" data-to="${run.kind === 'files' ? 'files' : 'web'}">See details</button></section>` : ''}
   <div class="row">
     <div style="flex:2 1 560px;min-width:0;display:flex">${askCard('argus', { tall: true })}</div>
@@ -1057,22 +1058,25 @@ async function runReview() {
 
 // ---------------- knowledge ----------------
 function renderKnowledge() {
-  const kinds = ['PDF', 'Web', 'Repo'];
-  const KC = { PDF: '#e5484d', Web: '#7c4dff', Repo: '#0a64f0' };
+  const kinds = ['PDF', 'Web', 'Repo', 'File'].filter(k => k !== 'File' || S.kb.some(x => x.kind === 'File'));
+  const KC = { PDF: '#e5484d', Web: '#7c4dff', Repo: '#0a64f0', File: '#c76b00' };
+  const brands = S.kb.filter(k => k.brand && !k.builtin);
   const statusTag = k => k.status === 'ready' ? `<span class="tag"><span class="dot" style="background:#0f9488"></span>Cached ${fmt(k.fetchedAt)}</span>`
     : k.status === 'fetching' ? '<span class="tag"><span class="spin" style="width:12px;height:12px"></span>Fetching…</span>'
       : k.status === 'error' ? `<span class="tag" title="${esc(k.error)}"><span class="dot" style="background:#e5484d"></span>Couldn't read</span>` : '<span class="tag"><span class="dot" style="background:#c7ccd4"></span>Not fetched</span>';
-  view.innerHTML = header('Knowledge sources', 'Every AI review reads these and cites the one each recommendation comes from.', `<button class="ghost" data-act="kbFetchAll">${svg('refresh', 18)}Fetch all again</button>`) + `
+  view.innerHTML = header('Knowledge sources', 'Standards, design principles and your own brand guidelines. AI checks read these and cite the one each tip comes from.', helpPill('brand') + `<button class="ghost" data-act="kbFetchAll">${svg('refresh', 18)}Fetch all again</button>`) + `
   <div class="row">
     <section class="card" style="flex:1.6 1 560px;display:flex;flex-direction:column;gap:18px">
       <form id="kbform" style="display:flex;flex-wrap:wrap;gap:10px"><label for="kburl" class="sr">Link to a principle, standard or guide</label>
         <input id="kburl" class="field" type="url" placeholder="Add your own: paste a link to a web page, PDF or GitHub repo" style="flex:1 1 280px;border-radius:999px" required>
-        <button class="btn" type="submit">${svg('plus', 18)}Add your own</button></form>
+        <button class="btn" type="submit">${svg('plus', 18)}Add link</button>
+        <button class="ghost" type="button" id="kbfile" data-act="kbAddFile">${svg('up', 18)}Upload a file</button></form>
+      <div class="inner brandbox">${svg('book', 20)}<span style="flex:1;min-width:0"><b style="display:block">Brand guidelines</b><span class="lbl">${brands.length ? `Every AI check compares your design with ${brands.map(b => '“' + esc(b.title) + '”').join(', ')}.` : 'Upload your brand guide (PDF, text or Markdown) and switch on Brand guidelines. Every AI check then compares your design with it.'}</span></span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="h">${S.kb.filter(k => k.builtin).length} built in · ${S.kb.filter(k => !k.builtin).length} of yours</h2>
         <div style="display:flex;gap:6px">${kinds.map(k => `<span class="tag"><span class="dot" style="background:${KC[k]}"></span>${k} ${S.kb.filter(x => x.kind === k).length}</span>`).join('')}</div></div>
-      <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
+      <ul id="kblist" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
       ${S.kb.map(k => `<li class="inner srcrow"><span class="kind" style="color:${KC[k.kind]}">${k.kind}</span>
-        <span style="min-width:0"><span style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(k.title || k.url)}</span>${k.builtin ? `<span class="tag" style="font-weight:500" title="Comes with Argus and can't be removed">${svg('lock', 12)} Built in</span>` : '<span class="tag" style="font-weight:500">Yours</span>'}</span><span class="lbl" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k.by || '')} · <a href="#" data-act="ext" data-url="${esc(k.url)}">${esc(k.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</a>${k.chars ? ` · ${Math.round(k.chars / 1000)}k characters` : ''}</span>
+        <span style="min-width:0"><span style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(k.title || k.url)}</span>${k.builtin ? `<span class="tag" style="font-weight:500" title="Comes with Argus and can't be removed">${svg('lock', 12)} Built in</span>` : `<span class="tag" style="font-weight:500">Yours</span><button type="button" class="brandsw ${k.brand ? 'on' : ''}" data-act="kbBrand" data-id="${k.id}" aria-pressed="${!!k.brand}" title="${k.brand ? 'AI checks compare your design with this' : 'Use this as brand guidelines'}"><i></i>Brand guidelines</button>`}</span><span class="lbl" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k.by || '')} · ${k.kind === 'File' ? esc(decodeURIComponent(k.url.split('/').pop())) : `<a href="#" data-act="ext" data-url="${esc(k.url)}">${esc(k.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</a>`}${k.chars ? ` · ${Math.round(k.chars / 1000)}k characters` : ''}</span>
         ${k.status === 'error' ? `<span class="lbl" style="color:#b4232a;display:block">${esc(k.error)}</span>` : ''}</span>
         ${statusTag(k)}
         <span style="display:flex;gap:6px">${k.status === 'ready' ? `<button class="icobtn" data-act="kbPreview" data-id="${k.id}" aria-label="Show the cached text of ${esc(k.title)}">${svg('eye', 18)}</button>` : ''}<button class="icobtn" data-act="kbFetch" data-id="${k.id}" aria-label="Fetch ${esc(k.title)} again">${svg('refresh', 18)}</button>${k.builtin ? '' : `<button class="icobtn" data-act="kbRemove" data-id="${k.id}" aria-label="Remove ${esc(k.title)}">${svg('trash', 18)}</button>`}</span>
@@ -1082,10 +1086,11 @@ function renderKnowledge() {
     <aside class="card" style="flex:1 1 320px;display:flex;flex-direction:column;gap:16px">
       <h2 class="disp" style="margin:0;font-size:20px">How sources are used</h2>
       <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;line-height:1.55;color:var(--ink2)">
-        <li>The built-in sources come with Argus and can't be removed. Add your own brand guidelines or standards above; you can remove those any time.</li>
-        <li>The app downloads each link once and keeps the readable text: web pages without menus and footers, PDFs page by page, GitHub repos by their README.</li>
+        <li>The built-in sources come with Argus and can't be removed. They come from research by people on accessibility and easy-to-use design.</li>
+        <li>Add your own as a link or a file (PDF, text or Markdown). Switch on Brand guidelines for the ones your designs must follow.</li>
+        <li>The app reads each source once and keeps the readable text: web pages without menus and footers, PDFs page by page, GitHub repos by their README.</li>
         <li>The text is cached on this computer and refreshed only when you ask.</li>
-        <li>For each review, the passages that match the page's problems are sent with the screenshots and findings.</li>
+        <li>For each AI check, your brand guidelines are sent first, then the passages that match the page's problems.</li>
         <li>Claude must name the source behind each recommendation. Advice that matches no source is labelled “General practice”.</li>
       </ol>
       <div class="inner" style="padding:16px 18px;font-size:13px"><b style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span class="dot" style="background:#c76b00"></span>Large documents</b><span class="mut">Standards like EN 301 549 are long. Only the passages relevant to each review are sent, which keeps the cost of a review down.</span></div>
@@ -1117,7 +1122,7 @@ function renderSettings() {
   const use = p => s.provider === p ? '<span class="tag" style="background:#0a64f0;color:#fff">In use</span>' : `<button class="pill sm" data-act="useProvider" data-p="${p}">Use this</button>`;
   const card = (p, sub, body) => `<article class="inner prov ${s.provider === p ? 'on' : ''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h3 style="margin:0;font-size:16px">${esc(P[p].label)}</h3><p class="mut" style="margin:4px 0 0;font-size:13px">${sub}</p></div>${use(p)}</div>${body}</article>`;
   view.innerHTML = header('Settings', 'AI providers, scanning, appearance, updates and your data.', '') + `
-  <nav class="setnav" aria-label="Settings sections">${[['ai', 'AI provider'], ['scan', 'Scanning'], ['general', 'General'], ['appearance', 'Appearance'], ['updates', 'Updates'], ['data', 'Data and storage'], ['about', 'About']].map(([i, n]) => `<button class="pill" data-act="jump" data-to="set-${i}">${n}</button>`).join('')}</nav>
+  <nav class="setnav" aria-label="Settings sections">${[['ai', 'AI provider'], ['scan', 'Scanning'], ['general', 'General'], ['appearance', 'Appearance'], ['help', 'Tutorials'], ['updates', 'Updates'], ['data', 'Data and storage'], ['about', 'About']].map(([i, n]) => `<button class="pill" data-act="jump" data-to="set-${i}">${n}</button>`).join('')}</nav>
   <section class="card" id="set-ai">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;margin-bottom:18px"><h2 class="h">AI provider</h2>
       <span class="lbl" style="display:flex;gap:8px;align-items:center">${svg('lock', 16)}${S.info.secureStorage ? 'Keys are encrypted on this computer with the system keychain.' : 'Secure storage is not available on this computer, so keys cannot be saved.'}</span></div>
@@ -1214,6 +1219,7 @@ function settingsMore() {
       <p class="lbl" style="margin:0">System follows your ${S.info.platform === 'darwin' ? 'Mac' : 'Windows'} setting and switches with it.</p>
     </section>
   </div>
+  ${settingsHelp()}
   <div class="row">
     <section class="card" id="set-updates" style="flex:1 1 420px;display:flex;flex-direction:column;gap:14px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 class="h">Updates</h2><span class="tag">Version ${esc(S.info.version)}</span></div>
@@ -1345,6 +1351,8 @@ const actions = {
   }, el),
   kbFetch: el => fetchSource(el.dataset.id),
   kbFetchAll: () => fetchAll(false),
+  kbAddFile: el => guard(async () => { const added = await window.ds.kb.addFile(); if (!added || !added.length) return; S.kb = await window.ds.kb.list(); renderKnowledge(); toast(added.length === 1 ? `Added ${added[0].title}.${added[0].brand ? ' It is used as brand guidelines.' : ''}` : `Added ${added.length} files.`); }, el),
+  kbBrand: el => guard(async () => { const k = S.kb.find(x => x.id === el.dataset.id); await window.ds.kb.brand(el.dataset.id, !(k && k.brand)); S.kb = await window.ds.kb.list(); renderKnowledge(); }, el),
   kbRemove: el => guard(async () => { if (!confirm('Remove this source?')) return; S.kb = await window.ds.kb.remove(el.dataset.id); renderKnowledge(); }),
   kbPreview: el => guard(async () => { const id = el.dataset.id; if (S.kbOpen[id]) delete S.kbOpen[id]; else S.kbOpen[id] = await window.ds.kb.preview(id); renderKnowledge(); }),
   useProvider: el => saveSettings({ provider: el.dataset.p }).then(renderSettings),
@@ -1440,6 +1448,7 @@ window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz
     [S.scans, S.kb, S.reports] = await Promise.all([safe('your scans', window.ds.scan.list()), safe('knowledge sources', window.ds.kb.list()), safe('saved reports', window.ds.report.list())]);
     if (S.settings.startScreen === 'last' && S.scans[0]) await openScan(S.scans[0].site, S.scans[0].id).catch(() => go('home'));
     else go('home');
+    helpOnStart();
     fetchAll(true); // first run: fetch the default knowledge sources in the background
   } catch (e) { view.innerHTML = `<div class="err">The app could not start: ${esc(e.message)}</div>`; }
 
