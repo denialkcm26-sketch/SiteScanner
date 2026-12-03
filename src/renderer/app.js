@@ -21,6 +21,7 @@ const I = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', up: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', ipad: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>',
   phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>',
   files: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>'
@@ -381,7 +382,7 @@ async function openScan(site, id, opts = {}) {
   S.current = { site, id }; S.data = d;
   S.page = d.scan.pages[0] ? d.scan.pages[0].path : null;
   S.device = d.scan.devices.includes('desktop') ? 'desktop' : d.scan.devices[0];
-  S.selected = null; S.cat = null; S.filter = 'open'; S.previews = {};
+  S.selected = null; S.cat = null; S.filter = 'open'; S.previews = {}; S.fkind = null; S.fsrc = null; S.fq = ''; S.sort = 'position';
   if (d.scan.kind === 'files') S.mode = 'shot';
   S.reviewPage = S.page;
   go(opts.screen || 'scan', { travel: opts.travel });
@@ -394,9 +395,24 @@ function pageIssues() {
   const d = S.data;
   return d.issues.filter(i => i.page === S.page && (i.devices.includes(S.device) || i.devices.includes('all')));
 }
-function visibleIssues() {
-  return pageIssues().filter(i => (S.filter === 'all' || i.status === S.filter) && (!S.cat || catOf(i.kind) === S.cat));
+// Filters for the mistakes list: status pills, group (also the score cards), type, who found it, search, and order.
+function filtered(base) {
+  const q = (S.fq || '').trim().toLowerCase();
+  return base.filter(i => (!S.cat || catOf(i.kind) === S.cat)
+    && (!S.fkind || i.kind === S.fkind)
+    && (!S.fsrc || (S.fsrc === 'ai' ? !!i.ai : !i.ai))
+    && (!q || [i.title, kindLabel(i.kind), i.detail, i.text, i.where, i.advice].concat(Object.values(i.perDevice || {}).map(d => d && d.detail)).some(t => t && String(t).toLowerCase().includes(q))));
 }
+function visibleIssues() {
+  const list = filtered(pageIssues()).filter(i => S.filter === 'all' || i.status === S.filter);
+  const box = i => { const d = (i.perDevice && (i.perDevice[S.device] || i.perDevice.all)) || {}; return [d.y == null ? 1e9 : d.y, d.x == null ? 0 : d.x]; };
+  const weight = i => (S.info.kinds[i.kind] ? S.info.kinds[i.kind].weight : 1);
+  if (S.sort === 'severity') return list.slice().sort((a, b) => weight(b) - weight(a) || box(a)[0] - box(b)[0]);
+  if (S.sort === 'type') return list.slice().sort((a, b) => kindLabel(a.kind).localeCompare(kindLabel(b.kind)) || box(a)[0] - box(b)[0]);
+  if (S.sort === 'position') return list.slice().sort((a, b) => box(a)[0] - box(b)[0] || box(a)[1] - box(b)[1]);
+  return list;
+}
+const filtersOn = () => !!(S.cat || S.fkind || S.fsrc || (S.fq || '').trim() || (S.sort && S.sort !== 'position'));
 function renderScan() {
   if (!S.data) { view.innerHTML = header('Scan results', 'Mistakes on the page, marked where they are.') + noScan('results'); return; }
   const { scan } = S.data;
@@ -421,40 +437,77 @@ function renderScan() {
   <div class="row">
     <section class="card" style="flex:1 1 420px;padding:22px;display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
-        <h2 class="h">Mistakes</h2>
-        <label class="sr" for="pagesel">Page</label><select id="pagesel" class="field" style="height:40px;width:auto;max-width:60%;border-radius:999px">${pages}</select>
+        <h2 class="h">Mistakes <span class="lbl" id="mcount" style="font-size:13px"></span></h2>
+        <button type="button" class="linkbtn" data-act="resetFilters" id="freset" hidden>Reset filters</button>
       </div>
       <div id="filters" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      <div class="frow">
+        <label class="fsearch"><span class="sr">Search mistakes</span>${svg('search', 16)}<input id="fq" type="search" placeholder="Search mistakes" value="${esc(S.fq || '')}" autocomplete="off"></label>
+        <label class="fsel"><span class="sr">Group</span><select id="fcat" class="field"></select></label>
+        <label class="fsel"><span class="sr">Type</span><select id="fkind" class="field"></select></label>
+        ${isFile ? `<label class="fsel"><span class="sr">Found by</span><select id="fsrc" class="field"><option value="">Found by: all</option><option value="auto" ${S.fsrc === 'auto' ? 'selected' : ''}>Automatic checks</option><option value="ai" ${S.fsrc === 'ai' ? 'selected' : ''}>Found by AI</option></select></label>` : ''}
+        <label class="fsel"><span class="sr">Order</span><select id="fsort" class="field"><option value="position" ${!S.sort || S.sort === 'position' ? 'selected' : ''}>Top to bottom</option><option value="severity" ${S.sort === 'severity' ? 'selected' : ''}>Most serious first</option><option value="type" ${S.sort === 'type' ? 'selected' : ''}>By type</option></select></label>
+      </div>
       <div class="issues" id="issues"></div>
     </section>
     <section class="card viewer">
       <div class="bar-top">
         ${isFile ? '' : `<div class="seg"><button class="pill sm ${S.mode === 'live' ? 'on' : ''}" data-act="mode" data-mode="live">Live page</button><button class="pill sm ${S.mode === 'shot' ? 'on' : ''}" data-act="mode" data-mode="shot">Screenshot</button></div>`}
-        <div class="addr" id="addr"></div>
+        <div class="pagenav">
+          <button type="button" class="hbtn" data-act="pageStep" data-step="-1" id="pprev" aria-label="Previous ${isFile ? 'page' : 'page of the site'}" title="Previous (←)">${svg('left', 16)}</button>
+          <label class="sr" for="pagesel">${isFile ? 'File page' : 'Page of the site'}</label><select id="pagesel" class="pagesel">${pages}</select>
+          <button type="button" class="hbtn" data-act="pageStep" data-step="1" id="pnext" aria-label="Next ${isFile ? 'page' : 'page of the site'}" title="Next (→)">${svg('right', 16)}</button>
+          <span class="lbl" id="pcount" style="white-space:nowrap"></span>
+        </div>
         ${isFile ? '' : `<button class="icobtn" data-act="reloadLive" aria-label="Reload the live page">${svg('refresh', 18)}</button>`}
       </div>
+      <div class="addr" id="addr"></div>
       <div class="stage" id="stage"></div>
     </section>
   </div>`;
-  $('#pagesel').addEventListener('change', e => { S.page = e.target.value; S.selected = null; S.previews = {}; renderScanParts(); setupViewer(); });
+  $('#pagesel').addEventListener('change', e => showPage(e.target.value));
+  const refilter = () => { renderScanParts(); S.mode === 'live' ? drawLiveMarks() : setupViewer(); };
+  $('#fq').addEventListener('input', e => { S.fq = e.target.value; clearTimeout(window.__fq); window.__fq = setTimeout(refilter, 150); });
+  $('#fcat').addEventListener('change', e => { S.cat = e.target.value || null; refilter(); });
+  $('#fkind').addEventListener('change', e => { S.fkind = e.target.value || null; refilter(); });
+  $('#fsort').addEventListener('change', e => { S.sort = e.target.value; refilter(); });
+  if ($('#fsrc')) $('#fsrc').addEventListener('change', e => { S.fsrc = e.target.value || null; refilter(); });
   renderScanParts();
   setupViewer();
 }
+function showPage(path) {
+  S.page = path; S.selected = null; S.previews = {};
+  const sel = $('#pagesel'); if (sel) sel.value = path;
+  renderScanParts(); setupViewer();
+}
 function renderScanParts() {
   const sm = S.data.summary;
+  // page navigation
+  const pages = S.data.scan.pages, idx = Math.max(0, pages.findIndex(p => p.path === S.page));
+  if ($('#pcount')) { $('#pcount').textContent = `${idx + 1} of ${pages.length}`; $('#pprev').disabled = idx <= 0; $('#pnext').disabled = idx >= pages.length - 1; }
+  // group and type lists, with counts on this page
+  const base = pageIssues().filter(i => S.filter === 'all' || i.status === S.filter);
+  if ($('#fcat')) {
+    $('#fcat').innerHTML = `<option value="">All groups</option>` + Object.entries(S.info.categories).map(([c, n]) => `<option value="${c}" ${S.cat === c ? 'selected' : ''}>${esc(n)} (${base.filter(i => catOf(i.kind) === c).length})</option>`).join('');
+    const kinds = [...new Set(base.filter(i => !S.cat || catOf(i.kind) === S.cat).map(i => i.kind))].sort((a, b) => kindLabel(a).localeCompare(kindLabel(b)));
+    if (S.fkind && !kinds.includes(S.fkind)) kinds.unshift(S.fkind);
+    $('#fkind').innerHTML = `<option value="">All types</option>` + kinds.map(k => `<option value="${esc(k)}" ${S.fkind === k ? 'selected' : ''}>${esc((S.data.scan.kind === 'files' && FILE_LABELS[k]) || kindLabel(k))} (${base.filter(i => i.kind === k).length})</option>`).join('');
+    $('#freset').hidden = !filtersOn();
+  }
   const cats = S.info.categories;
   const cards = [`<button class="card score ${!S.cat ? 'on' : ''}" data-act="cat" data-cat=""><span class="lbl" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#0a64f0"></span>Overall</span><span class="disp num" style="color:#0a64f0">${sm.overall}</span><span class="lbl">design score · page ${sm.pageScores[S.page] != null ? sm.pageScores[S.page] : '–'}</span></button>`]
     .concat(Object.entries(cats).map(([c, n]) => `<button class="card score ${S.cat === c ? 'on' : ''}" data-act="cat" data-cat="${c}"><span class="lbl" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${COLORS[c]}"></span>${esc(n)}</span><span class="disp num">${sm.categories[c] || 0}</span><span class="lbl">${S.data.scan.kind === 'files' ? 'open in these files' : 'open on the whole site'}</span></button>`));
   $('#scores').innerHTML = cards.join('');
-  const all = pageIssues();
+  const all = filtered(pageIssues());
   const n = st => all.filter(i => st === 'all' || i.status === st).length;
   $('#filters').innerHTML = ['open', 'resolved', 'ignored', 'all'].map(f => `<button class="pill sm ${S.filter === f ? 'on' : ''}" data-act="filter" data-f="${f}" aria-pressed="${S.filter === f}">${f[0].toUpperCase() + f.slice(1)} ${n(f)}</button>`).join('');
   const list = visibleIssues();
+  if ($('#mcount')) $('#mcount').textContent = filtersOn() ? `${list.length} of ${pageIssues().filter(i => S.filter === 'all' || i.status === S.filter).length} shown` : '';
   const page = currentPage();
   const errs = (S.data.scan.errors || []).filter(e => page && (e.url === page.url || e.url === page.finalUrl) && (e.device === S.device || e.device === 'all'));
   const errBox = errs.length ? `<div class="err" style="font-size:13px"><b>${S.data.scan.kind === 'files' ? "This file wasn't fully checked." : `This page wasn't fully checked at ${esc(S.info.devices[S.device] ? S.info.devices[S.device].label : S.device)}.`}</b><br>${errs.slice(0, 3).map(e => esc(e.error)).join('<br>')}</div>` : '';
   const isFile = S.data.scan.kind === 'files';
-  $('#issues').innerHTML = errBox + (list.length ? list.map((i, k) => issueCard(i, k + 1)).join('') : `<div class="empty">${S.filter === 'open' ? (all.length ? (isFile ? 'No open mistakes left on this page.' : 'No open mistakes left here at this screen size.') : (isFile ? 'No mistakes found on this page.' : 'No mistakes found on this page at this screen size. Try another page or screen size above.')) : 'Nothing in this list.'}</div>`);
+  $('#issues').innerHTML = errBox + (list.length ? list.map((i, k) => issueCard(i, k + 1)).join('') : `<div class="empty">${S.filter === 'open' ? (all.length ? (isFile ? 'No open mistakes left on this page.' : 'No open mistakes left here at this screen size.') : (isFile ? 'No mistakes found on this page.' : 'No mistakes found on this page at this screen size. Try another page or screen size above.')) : (filtersOn() ? 'No mistakes match these filters. <button type="button" class="linkbtn" data-act="resetFilters">Reset filters</button>' : 'Nothing in this list.')}</div>`);
 }
 const FILE_LABELS = { edge: 'Too close to the edge', overlap: 'Overlapping text', 'long-lines': 'Lines too long' };
 function fileIssueCard(i, n) {
@@ -519,7 +572,7 @@ function setupViewer() {
   const page = currentPage();
   if (!page) { stage.innerHTML = '<div class="empty">This scan has no pages.</div>'; return; }
   const isFile = S.data.scan.kind === 'files';
-  $('#addr').innerHTML = isFile ? `${svg('folder', 14)}&nbsp;${esc(page.title)}${page.natural ? ` · ${page.natural.width} × ${page.natural.height} px` : page.pt ? ` · ${Math.round(page.pt.width * 25.4 / 72)} × ${Math.round(page.pt.height * 25.4 / 72)} mm` : ''}` : `${svg('lock', 14)}&nbsp;${esc(page.finalUrl || page.url)}`;
+  $('#addr').innerHTML = isFile ? `${page.natural ? `Image size ${page.natural.width} × ${page.natural.height} px` : page.pt ? `Page size ${Math.round(page.pt.width * 25.4 / 72)} × ${Math.round(page.pt.height * 25.4 / 72)} mm` : ''}` : `${svg('lock', 14)}&nbsp;${esc(page.finalUrl || page.url)}`;
   wv = null; wvReady = false;
   const D = S.info.devices[S.device];
   if (S.mode === 'shot') {
@@ -936,6 +989,11 @@ const actions = {
   device: el => { S.device = el.dataset.dev; S.selected = null; S.previews = {}; renderScan(); },
   mode: el => { S.mode = el.dataset.mode; S.previews = {}; renderScan(); },
   reloadLive: () => { if (wv) { S.previews = {}; wv.reload(); renderScanParts(); } else setupViewer(); },
+  pageStep: el => {
+    const pages = S.data.scan.pages, i = pages.findIndex(p => p.path === S.page) + (+el.dataset.step);
+    if (i >= 0 && i < pages.length) showPage(pages[i].path);
+  },
+  resetFilters: () => { S.cat = null; S.fkind = null; S.fsrc = null; S.fq = ''; S.sort = 'position'; if ($('#fq')) $('#fq').value = ''; if ($('#fsort')) $('#fsort').value = 'position'; if ($('#fsrc')) $('#fsrc').value = ''; renderScanParts(); S.mode === 'live' ? drawLiveMarks() : setupViewer(); },
   cat: el => { S.cat = el.dataset.cat || null; renderScanParts(); S.mode === 'live' ? drawLiveMarks() : setupViewer(); },
   filter: el => { S.filter = el.dataset.f; renderScanParts(); S.mode === 'live' ? drawLiveMarks() : setupViewer(); },
   select: (el, e) => {
@@ -1029,6 +1087,9 @@ document.addEventListener('keydown', e => {
   const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   if ((e.metaKey || e.ctrlKey) && (e.key === '[' || e.key === ']')) { e.preventDefault(); travel(e.key === '[' ? -1 : 1); }
   else if (e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); travel(e.key === 'ArrowLeft' ? -1 : 1); }
+  else if (S.screen === 'scan' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.data && S.data.scan.pages.length > 1) {
+    const b = $(e.key === 'ArrowLeft' ? '#pprev' : '#pnext'); if (b && !b.disabled) { e.preventDefault(); actions.pageStep(b); }
+  }
 });
 document.addEventListener('mouseup', e => { if (e.button === 3 || e.button === 4) { e.preventDefault(); travel(e.button === 3 ? -1 : 1); } });
 window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { if (S.screen === 'scan') setupViewer(); }, 250); });
