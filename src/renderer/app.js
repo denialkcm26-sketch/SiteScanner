@@ -13,7 +13,7 @@ const I = {
   knowledge: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   reports: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
-  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', left: '<path d="M15 6l-6 6 6 6"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="M5 12l5 5 9-10"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
@@ -70,17 +70,40 @@ async function guard(fn, el) {
 }
 
 // ---------------- navigation ----------------
-function go(screen) {
+// History for the back and forward arrows: each entry is a screen plus the scan open at the time.
+const H = { list: [], at: -1 };
+function remember() {
+  const e = { screen: S.screen, scan: S.current ? { ...S.current } : null };
+  const cur = H.list[H.at];
+  if (cur && cur.screen === e.screen && JSON.stringify(cur.scan) === JSON.stringify(e.scan)) return;
+  H.list = H.list.slice(0, H.at + 1); H.list.push(e); H.at = H.list.length - 1;
+  if (H.list.length > 60) { H.list.shift(); H.at--; }
+}
+async function travel(step) {
+  const i = H.at + step;
+  if (i < 0 || i >= H.list.length) return;
+  const e = H.list[i];
+  H.at = i;
+  if (e.scan && (!S.current || S.current.site !== e.scan.site || S.current.id !== e.scan.id)) {
+    try { await openScan(e.scan.site, e.scan.id, { screen: e.screen, travel: true }); return; }
+    catch (err) { toast('That scan is no longer available.', true); }
+  }
+  go(e.screen, { travel: true });
+}
+const histNav = () => `<span class="histnav"><button type="button" class="hbtn" data-act="back" aria-label="Back" title="Back (${S.info && S.info.platform === 'darwin' ? '⌘[' : 'Ctrl+['})" ${H.at > 0 ? '' : 'disabled'}>${svg('left', 16)}</button><button type="button" class="hbtn" data-act="forward" aria-label="Forward" title="Forward (${S.info && S.info.platform === 'darwin' ? '⌘]' : 'Ctrl+]'})" ${H.at < H.list.length - 1 ? '' : 'disabled'}>${svg('right', 16)}</button></span>`;
+
+function go(screen, opts = {}) {
   if (S.screen === 'scan' && screen !== 'scan') S.previews = {};
   S.screen = screen;
   $$('.nav').forEach(b => { const on = b.dataset.go === screen; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  if (!opts.travel) remember();
   render();
   view.scrollTop = 0;
 }
 function render() {
   ({ home: renderDashboard, web: renderHome, files: renderFiles, scan: renderScan, review: renderReview, knowledge: renderKnowledge, settings: renderSettings, reports: renderReports })[S.screen]();
 }
-const header = (title, sub, acts = '') => `<header class="head"><div style="min-width:0"><h1 class="title disp">${title}</h1><p class="sub">${sub}</p></div><div class="acts">${acts}</div></header>`;
+const header = (title, sub, acts = '') => `<header class="head"><div class="headmain">${histNav()}<div style="min-width:0"><h1 class="title disp">${title}</h1><p class="sub">${sub}</p></div></div><div class="acts">${acts}</div></header>`;
 const providerPill = () => {
   const p = S.settings.provider, m = S.settings.models[p];
   return `<button class="pill" data-act="nav" data-to="settings"><span class="dot" style="background:${p === 'copy' ? '#c76b00' : '#0a64f0'}"></span>${esc(S.info.providers[p].label)}${m ? ' · ' + esc(m) : ''}</button>`;
@@ -353,7 +376,7 @@ async function importAndScan(paths) {
 }
 
 // ---------------- scan results ----------------
-async function openScan(site, id) {
+async function openScan(site, id, opts = {}) {
   const d = await window.ds.scan.get(site, id);
   S.current = { site, id }; S.data = d;
   S.page = d.scan.pages[0] ? d.scan.pages[0].path : null;
@@ -361,7 +384,7 @@ async function openScan(site, id) {
   S.selected = null; S.cat = null; S.filter = 'open'; S.previews = {};
   if (d.scan.kind === 'files') S.mode = 'shot';
   S.reviewPage = S.page;
-  go('scan');
+  go(opts.screen || 'scan', { travel: opts.travel });
 }
 async function reloadData() {
   if (!S.current) return;
@@ -899,6 +922,8 @@ const actions = {
   },
   pickFiles: async el => { const paths = await window.ds.local.pick(el && el.dataset.kind); if (paths && paths.length) importAndScan(paths); },
   toggleFileAI: () => { saveSettings({ aiFileCheck: !(S.settings.aiFileCheck !== false) }).then(() => render()); },
+  back: () => travel(-1),
+  forward: () => travel(1),
   cancelScan: () => S.running && window.ds.scan.cancel(S.running.id),
   toggleLog: () => {
     S.showLog = !S.showLog;
@@ -999,6 +1024,13 @@ document.addEventListener('click', e => {
   if (bell) { box.hidden = !box.hidden; bell.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) { $('#unread').hidden = true; renderActivity(); } }
   else if (!box.hidden && !e.target.closest('#activity')) { box.hidden = true; $('#bell').setAttribute('aria-expanded', 'false'); }
 });
+// keyboard and mouse: ⌘[ / ⌘] (Ctrl on Windows), Alt+Left / Alt+Right, and the mouse's back and forward buttons
+document.addEventListener('keydown', e => {
+  const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  if ((e.metaKey || e.ctrlKey) && (e.key === '[' || e.key === ']')) { e.preventDefault(); travel(e.key === '[' ? -1 : 1); }
+  else if (e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); travel(e.key === 'ArrowLeft' ? -1 : 1); }
+});
+document.addEventListener('mouseup', e => { if (e.button === 3 || e.button === 4) { e.preventDefault(); travel(e.button === 3 ? -1 : 1); } });
 window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { if (S.screen === 'scan') setupViewer(); }, 250); });
 
 // ---------------- start ----------------
