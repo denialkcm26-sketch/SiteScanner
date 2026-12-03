@@ -190,4 +190,4 @@ async function install() {
   return { action: 'folder', file: downloaded };
 }
 
-module.exports = { check, download, install, events, newer, pickAsset, repo, canSwapInPlace, SWAP_SCRIPT, state: () => ({ latest, downloaded, clearOldUpdates }) };
+module.exports = { check, download, install, events, newer, pickAsset, repo, canSwapInPlace, clearOldUpdates, SWAP_SCRIPT, state: () => ({ latest, downloaded }) };
