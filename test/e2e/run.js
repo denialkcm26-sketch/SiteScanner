@@ -77,7 +77,8 @@ module.exports = async function run({ Scan, local, store, applyDecisions, score 
       if (ofs.existsSync(realAsar)) ofs.copyFileSync(realAsar, path.join(res, 'app.asar'));
       else ofs.writeFileSync(path.join(res, 'app.asar'), 'x');
       let plainFails = false;
-      try { fs.rmSync(path.join(temp, 'sitescanner-update'), { recursive: true, force: true }); } catch (e) { plainFails = /ENOTDIR/.test(e.code + e.message); }
+      // (not on Windows: there Electron keeps the opened .asar locked, and Windows updates don't use this path)
+      if (process.platform !== 'win32') try { fs.rmSync(path.join(temp, 'sitescanner-update'), { recursive: true, force: true }); } catch (e) { plainFails = /ENOTDIR/.test(e.code + e.message); }
       console.log(`  [update] Electron's fs ${plainFails ? 'fails' : 'does not fail'} on the leftover app (the old bug)`);
       const left = require('../../src/main/updater').clearOldUpdates(temp);
       check(left === 0 && !ofs.existsSync(path.join(temp, 'sitescanner-update')), 'updater clears a leftover downloaded app');
