@@ -472,3 +472,60 @@ body.welcoming .app > *:not(#welcome) { visibility: hidden; }
   .brandsw i { background: #3a3a3e; }
   .brandsw.on { background: #0f1d36; border-color: #23457e; color: #8db6ff; }
 }
+
+/* ---------- glass: the look of the Argus icons, carried through the app ----------
+   Surfaces are see-through frosted glass with a light top edge; the selected item and
+   the dark buttons are black glass, like the icon tiles. Layout is unchanged. */
+:root {
+  --glass: linear-gradient(180deg, rgba(255,255,255,.74), rgba(255,255,255,.5));
+  --glass-edge: rgba(255,255,255,.8);
+  --glass-line: rgba(17,19,22,.07);
+  --glass-hi: inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.3);
+  --glass-soft: rgba(255,255,255,.5);
+  --glass-well: rgba(255,255,255,.42);
+  --black-glass: radial-gradient(130% 95% at 50% -10%, #454952 0%, #1b1d22 52%, #0c0d10 100%);
+  --black-hi: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.07);
+  --blur: blur(22px) saturate(170%);
+}
+.card { background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), 0 12px 32px rgba(60,80,110,.08); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.inner { background: var(--glass-soft); border-color: var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.8); }
+#view[data-tint] .hero, .choice[data-tint] { background: linear-gradient(165deg, color-mix(in srgb, var(--tint-soft) 80%, transparent) 0%, rgba(255,255,255,.5) 48%); }
+
+.nav { background: linear-gradient(180deg, rgba(255,255,255,.86), rgba(255,255,255,.56)); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255,255,255,.6), 0 6px 16px rgba(60,80,110,.12); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.nav.on, .pill.on, .seg .pill.on, .bubble.me { background: var(--black-glass); color: #fff; border-color: transparent; box-shadow: var(--black-hi), 0 8px 20px rgba(17,19,22,.26); }
+
+.pill, .ghost, .icobtn { background: linear-gradient(180deg, rgba(255,255,255,.8), rgba(255,255,255,.52)); border-color: var(--glass-line); box-shadow: inset 0 1px 0 rgba(255,255,255,.95); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.ghost:hover, .pill:hover, .icobtn:hover { border-color: rgba(17,19,22,.16); }
+.btn, #view[data-tint] .btn, [data-tint] .btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 16px 16px -12px rgba(255,255,255,.26), 0 8px 22px rgba(10,60,160,.22); }
+.field, select.field, textarea.field, .urlform, .askform, .seg { background: var(--glass-well); border-color: var(--glass-line); box-shadow: inset 0 1px 2px rgba(17,19,22,.05); }
+.drop { background: rgba(255,255,255,.32); }
+.tag { background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 1px var(--glass-line); }
+.bubble.argus { background: rgba(255,255,255,.62); box-shadow: inset 0 0 0 1px var(--glass-edge); }
+
+.wtile { background: linear-gradient(165deg, color-mix(in srgb, var(--tint-soft) 80%, transparent) 0%, rgba(255,255,255,.55) 52%); box-shadow: var(--glass-hi), 0 20px 50px rgba(30,50,90,.10); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.wfact { background: var(--glass); border-color: var(--glass-edge); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.wicon { background: var(--black-glass); box-shadow: var(--black-hi); }
+.tcount { background: var(--black-glass); box-shadow: var(--black-hi); }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --glass: linear-gradient(180deg, rgba(46,46,50,.62), rgba(28,28,31,.5));
+    --glass-edge: rgba(255,255,255,.08);
+    --glass-line: rgba(255,255,255,.08);
+    --glass-hi: inset 0 1px 0 rgba(255,255,255,.09), inset 0 -1px 0 rgba(255,255,255,.02);
+    --glass-soft: rgba(255,255,255,.035);
+    --glass-well: rgba(0,0,0,.22);
+    --black-glass: radial-gradient(130% 95% at 50% -10%, #7a808c 0%, #474b54 50%, #34363c 100%);
+    --black-hi: inset 0 1px 0 rgba(255,255,255,.4), inset 0 0 0 1px rgba(255,255,255,.14);
+  }
+  .card { box-shadow: var(--glass-hi), 0 12px 32px rgba(0,0,0,.25); }
+  .inner { box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+  #view[data-tint] .hero, .choice[data-tint] { background: linear-gradient(165deg, color-mix(in srgb, var(--tint-soft) 85%, transparent) 0%, rgba(28,28,31,.5) 50%); }
+  .nav { background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.03)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 0 0 1px rgba(255,255,255,.07); }
+  .pill, .ghost, .icobtn { background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.035)); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+  .ghost:hover, .pill:hover, .icobtn:hover { border-color: rgba(255,255,255,.2); }
+  .drop { background: rgba(255,255,255,.02); }
+  .tag { background: rgba(255,255,255,.07); }
+  .bubble.argus { background: rgba(255,255,255,.06); }
+  .wtile { background: linear-gradient(165deg, color-mix(in srgb, var(--tint-soft) 85%, transparent) 0%, rgba(28,28,31,.5) 52%); box-shadow: var(--glass-hi); }
+}
