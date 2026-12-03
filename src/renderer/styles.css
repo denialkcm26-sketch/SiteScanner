@@ -226,7 +226,8 @@ label.lbl { display: block; margin-bottom: 6px; }
 #view[data-tint] .ppct { color: var(--tint); }
 #view[data-tint] .urlform:focus-within, #view[data-tint] .askform:focus-within { border-color: var(--tint); }
 #view[data-tint] .linkbtn, #view[data-tint] a { color: var(--tint-ink); }
-.flogo { display: block; flex: none; filter: drop-shadow(0 6px 14px rgba(10,30,60,.18)); }
+.flogo, .gmark { display: block; flex: none; }
+#view .gmark { filter: drop-shadow(0 6px 14px rgba(0,0,0,.22)); }
 
 /* Ask Argus: focused scans from a request in plain words */
 .askcard { display: flex; flex-direction: column; gap: 16px; }
@@ -342,6 +343,7 @@ label.lbl { display: block; margin-bottom: 6px; }
   .fsearch input { color: var(--ink); }
   .linkbtn { color: #7fb0ff; }
   .bubble.me { background: #ededee; color: #111316; }
+  .bubble.me .attchip { background: rgba(17,19,22,.07); border-color: rgba(17,19,22,.14); color: #111316; }
   .bubble.argus { background: #232325; color: var(--ink2); }
   .tag.aitag { background: #7c4dff26; color: #c4b2ff; }
   .askform { background: #19191b; border-color: #2f2f32; }

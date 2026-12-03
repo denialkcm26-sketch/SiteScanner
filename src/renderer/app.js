@@ -263,44 +263,114 @@ function renderDashboard() {
   wireAsk();
 }
 
-// Feature marks for Argus: soft-gradient tiles with frosted glass shapes.
-// web   – Lagoon (teal): a cluster of soft lenses, the pages being watched
-// files – Moss (green): a glass ribbon curling round, a page turning
-// argus – Argus blue: a glass speech bubble holding the watching eye
-function featureLogo(kind, size, uid) {
-  uid = uid || kind + Math.random().toString(36).slice(2, 7);
-  const id = n => `${n}-${uid}`;
-  const tile = (stops, light) => `<radialGradient id="${id('bg')}" cx=".18" cy=".1" r="1.25"><stop offset="0" stop-color="${stops[0]}"/><stop offset=".42" stop-color="${stops[1]}"/><stop offset=".78" stop-color="${stops[2]}"/><stop offset="1" stop-color="${stops[3]}"/></radialGradient>
-    <radialGradient id="${id('hl')}" cx=".25" cy=".2" r=".6"><stop offset="0" stop-color="${light}" stop-opacity=".75"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></radialGradient>
-    <filter id="${id('b6')}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
-    <filter id="${id('b3')}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4"/></filter>
-    <clipPath id="${id('c')}"><rect width="100" height="100" rx="26"/></clipPath>`;
-  let defs = '', art = '';
+// Argus marks: a black glossy tile with frosted-glass layers stacked back to front.
+// kind: 'argus' (the app: stacked lenses, an eye), 'web' (browser windows), 'files' (image cards), 'chat' (round bubbles)
+// The glow inside the glass carries each area's tint.
+const GLOW = { argus: ['#3b86ff', '#9cc2ff'], web: ['#12a0c2', '#8be3f3'], files: ['#49a62f', '#b6eb98'], chat: ['#3b86ff', '#9cc2ff'] };
+function glassMark(kind, size, uid) {
+  if (kind === 'argus') return argusGlass(size, uid);
+  uid = String(uid || kind + Math.random().toString(36).slice(2, 7)).replace(/[^\w-]/g, '');
+  const id = n => `${n}${uid}`;
+  const [g1, g2] = GLOW[kind] || GLOW.argus;
+  // three layers of the same shape: back (dim), middle (light), front (frosted glass)
+  let back = '', mid = '', front = '', detail = '';
   if (kind === 'web') {
-    defs = tile(['#e9f8fb', '#38b6cf', '#0a5a72', '#021a24'], '#ffffff') + `<linearGradient id="${id('d')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6fbff"/><stop offset="1" stop-color="#a5e9f7"/></linearGradient>`;
-    art = `<ellipse cx="44" cy="40" rx="13" ry="17" transform="rotate(-38 44 40)" fill="#dff7fc" opacity=".85" filter="url(#${id('b6')})"/>
-      <ellipse cx="64" cy="38" rx="7.5" ry="13" fill="url(#${id('d')})"/>
-      <ellipse cx="40" cy="64" rx="14" ry="10" fill="url(#${id('d')})"/>
-      <ellipse cx="60" cy="58" rx="7" ry="8" fill="url(#${id('d')})"/>
-      <ellipse cx="74" cy="56" rx="4.6" ry="6.4" transform="rotate(15 74 56)" fill="url(#${id('d')})"/>
-      <ellipse cx="56" cy="75" rx="6.8" ry="5.2" transform="rotate(-20 56 75)" fill="url(#${id('d')})"/>
-      <ellipse cx="70" cy="70" rx="3.6" ry="4.8" transform="rotate(25 70 70)" fill="url(#${id('d')})"/>`;
+    const win = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${w - 2 * r}a${r} ${r} 0 0 1 -${r} -${r}v-${h - 2 * r}a${r} ${r} 0 0 1 ${r} -${r}z`;
+    back = win(22, 36, 30, 30, 6); mid = win(28, 31, 36, 38, 7); front = win(36, 26, 44, 48, 9);
+    detail = `<path d="M36 37.5h44" stroke="#ffffff" stroke-opacity=".55" stroke-width="1.2"/><circle cx="42" cy="31.8" r="1.7" fill="#1b1b1d" opacity=".55"/><circle cx="47.5" cy="31.8" r="1.7" fill="#1b1b1d" opacity=".4"/><circle cx="53" cy="31.8" r="1.7" fill="#1b1b1d" opacity=".3"/><rect x="42" y="45" width="24" height="3" rx="1.5" fill="#1b1b1d" opacity=".25"/><rect x="42" y="52" width="32" height="3" rx="1.5" fill="#1b1b1d" opacity=".18"/><rect x="42" y="59" width="18" height="3" rx="1.5" fill="#1b1b1d" opacity=".15"/>`;
   } else if (kind === 'files') {
-    defs = tile(['#effae8', '#6cc444', '#1f6b18', '#06200a'], '#ffffff') + `<linearGradient id="${id('r')}" x1=".2" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#ffffff" stop-opacity=".95"/><stop offset="1" stop-color="#e9ffd9" stop-opacity=".35"/></linearGradient>
-      <linearGradient id="${id('g')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#d9f5c8" stop-opacity=".25"/></linearGradient>`;
-    art = `<path d="M63 22c13 3 20 14 17 27-2 9-8 14-14 16-4 1-7-2-6-6l2-9c1-6-2-11-8-12-9-2-17 6-19 16-2 11 4 19 14 21l12 2c4 1 5 6 1 8-6 3-14 4-22 2C21 83 13 68 17 51c5-21 25-33 46-29z" fill="url(#${id('r')})" opacity=".35" filter="url(#${id('b6')})"/>
-      <path d="M63 22c13 3 20 14 17 27-2 9-8 14-14 16-4 1-7-2-6-6l2-9c1-6-2-11-8-12-9-2-17 6-19 16-2 11 4 19 14 21l12 2c4 1 5 6 1 8-6 3-14 4-22 2C21 83 13 68 17 51c5-21 25-33 46-29z" fill="url(#${id('r')})"/>
-      <path d="M30 70c4 6 11 10 19 11l11 2c3 1 4 4 1 6-6 3-14 3-21 1-8-3-13-9-14-17 1-3 3-4 4-3z" fill="url(#${id('g')})" stroke="#ffffff" stroke-opacity=".6" stroke-width=".8"/>`;
+    const card = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${w - 2 * r}a${r} ${r} 0 0 1 -${r} -${r}v-${h - 2 * r}a${r} ${r} 0 0 1 ${r} -${r}z`;
+    back = card(21, 37, 28, 28, 6); mid = card(27, 32, 34, 36, 7); front = card(35, 26, 46, 48, 10);
+    detail = `<circle cx="68" cy="38" r="4.2" fill="#1b1b1d" opacity=".35"/><path d="M38 70l13-15c2-2 4-2 6 0l7 8 4-4c2-2 4-2 6 0l7 8v4c0 2-2 3-4 3H41c-2 0-3-1-3-2z" fill="#1b1b1d" opacity=".3"/>`;
+  } else if (kind === 'chat') {
+    // a round bubble with a soft tail at the lower left, one closed path (so it can be glass and a clip)
+    const bub = (cx, cy, rx, ry) => {
+      const P = a => [cx + rx * Math.cos(a * Math.PI / 180), cy + ry * Math.sin(a * Math.PI / 180)].map(v => v.toFixed(2)).join(' ');
+      const tip = [(cx - 1.02 * rx).toFixed(2), (cy + 1.0 * ry).toFixed(2)].join(' ');
+      return `M${P(158)}A${rx} ${ry} 0 1 1 ${P(118)}C${(cx - .62 * rx).toFixed(2)} ${(cy + .98 * ry).toFixed(2)} ${(cx - .82 * rx).toFixed(2)} ${(cy + 1.04 * ry).toFixed(2)} ${tip}C${(cx - .9 * rx).toFixed(2)} ${(cy + .8 * ry).toFixed(2)} ${(cx - .94 * rx).toFixed(2)} ${(cy + .58 * ry).toFixed(2)} ${P(158)}Z`;
+    };
+    back = bub(31, 45, 10, 9); mid = bub(42, 48, 15, 13.5); front = bub(60, 50, 23, 20.5);
+    detail = `<circle cx="51" cy="49" r="2.7" fill="#1b1b1d" opacity=".42"/><circle cx="60" cy="49" r="2.7" fill="#1b1b1d" opacity=".32"/><circle cx="69" cy="49" r="2.7" fill="#1b1b1d" opacity=".24"/>`;
   } else {
-    defs = tile(['#eef4ff', '#4b8dff', '#0b3fb0', '#020f33'], '#ffffff') + `<linearGradient id="${id('q')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset="1" stop-color="#dbe8ff" stop-opacity=".55"/></linearGradient>`;
-    art = `<path d="M24 30c0-6 5-10 11-10h30c6 0 11 4 11 10v22c0 6-5 10-11 10H46l-12 11c-2 2-5 1-5-2v-9h0c-3-1-5-5-5-9z" fill="#ffffff" opacity=".4" filter="url(#${id('b6')})"/>
-      <path d="M24 30c0-6 5-10 11-10h30c6 0 11 4 11 10v22c0 6-5 10-11 10H46l-12 11c-2 2-5 1-5-2v-9h0c-3-1-5-5-5-9z" fill="url(#${id('q')})" stroke="#ffffff" stroke-opacity=".8" stroke-width=".8"/>
-      <circle cx="50" cy="41" r="9.5" fill="none" stroke="#0b3fb0" stroke-width="4.2"/>
-      <circle cx="50" cy="41" r="3.6" fill="#0b3fb0"/>
-      <circle cx="61" cy="31" r="2.4" fill="#4b8dff"/><circle cx="36" cy="51" r="1.8" fill="#4b8dff" opacity=".7"/><circle cx="66" cy="50" r="1.6" fill="#4b8dff" opacity=".6"/>`;
+    // Argus: stacked lenses, the front one an eye with an iris ring and pupil
+    back = 'M34 50a10 10 0 1 1 -20 0a10 10 0 1 1 20 0z'; mid = 'M48 50a15 15 0 1 1 -30 0a15 15 0 1 1 30 0z'; front = 'M83 50a22 22 0 1 1 -44 0a22 22 0 1 1 44 0z';
+    detail = `<circle cx="61" cy="50" r="10.5" fill="none" stroke="#1b1b1d" stroke-opacity=".42" stroke-width="3.2"/><circle cx="61" cy="50" r="4.2" fill="#1b1b1d" opacity=".5"/><circle cx="67.5" cy="42.5" r="2.4" fill="#ffffff" opacity=".9"/>`;
   }
-  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true" class="flogo"><defs>${defs}</defs><g clip-path="url(#${id('c')})"><rect width="100" height="100" fill="url(#${id('bg')})"/><ellipse cx="22" cy="14" rx="40" ry="26" fill="url(#${id('hl')})"/>${art}</g><rect x=".5" y=".5" width="99" height="99" rx="25.5" fill="none" stroke="#ffffff" stroke-opacity=".28"/></svg>`;
+  const defs = `
+    <linearGradient id="${id('t')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2b2e"/><stop offset=".55" stop-color="#121213"/><stop offset="1" stop-color="#050506"/></linearGradient>
+    <linearGradient id="${id('rim')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".42"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".08"/><stop offset="1" stop-color="#ffffff" stop-opacity=".22"/></linearGradient>
+    <linearGradient id="${id('b')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a7a7f"/><stop offset="1" stop-color="#3c3c40"/></linearGradient>
+    <linearGradient id="${id('m')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6e6e8"/><stop offset="1" stop-color="#9c9ca1"/></linearGradient>
+    <linearGradient id="${id('f')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".72"/><stop offset=".5" stop-color="#f4f4f6" stop-opacity=".46"/><stop offset="1" stop-color="#d8d8dc" stop-opacity=".34"/></linearGradient>
+    <linearGradient id="${id('fr')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff" stop-opacity=".35"/></linearGradient>
+    <filter id="${id('s')}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="${id('s2')}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <radialGradient id="${id('tg')}" cx=".7" cy="1" r=".75"><stop offset="0" stop-color="${g1}" stop-opacity=".42"/><stop offset="1" stop-color="${g1}" stop-opacity="0"/></radialGradient>
+    <clipPath id="${id('c')}"><rect width="100" height="100" rx="26"/></clipPath>
+    <clipPath id="${id('fc')}"><path d="${front}"/></clipPath>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true" class="gmark"><defs>${defs}</defs>
+    <g clip-path="url(#${id('c')})">
+      <rect width="100" height="100" fill="url(#${id('t')})"/>
+      <rect width="100" height="100" fill="url(#${id('tg')})"/>
+      <ellipse cx="50" cy="-14" rx="70" ry="30" fill="#ffffff" opacity=".035"/>
+      <path d="${back}" fill="url(#${id('b')})" opacity=".85"/>
+      <path d="${mid}" fill="url(#${id('m')})"/>
+      <path d="${front}" fill="${g1}" opacity=".3" filter="url(#${id('s')})"/>
+      <path d="${front}" fill="url(#${id('f')})"/>
+      <g clip-path="url(#${id('fc')})">
+        <ellipse cx="${kind === 'chat' ? 78 : 83}" cy="70" rx="14" ry="20" fill="${g1}" opacity=".9" filter="url(#${id('s')})"/>
+        <ellipse cx="40" cy="27" rx="11" ry="8" fill="${g2}" opacity=".6" filter="url(#${id('s')})"/>
+        <ellipse cx="60" cy="55" rx="7" ry="13" fill="#1b1b1d" opacity=".16" filter="url(#${id('s')})"/>
+        ${detail}
+      </g>
+      <path d="${front}" fill="none" stroke="url(#${id('fr')})" stroke-width="1.4"/>
+      <path d="${front}" fill="none" stroke="#ffffff" stroke-opacity=".9" stroke-width=".6" stroke-dasharray="26 400"/>
+    </g>
+    <rect x=".6" y=".6" width="98.8" height="98.8" rx="25.4" fill="none" stroke="url(#${id('rim')})" stroke-width="1.2"/>
+    <rect x="2.2" y="2.2" width="95.6" height="95.6" rx="24" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="1"/>
+  </svg>`;
 }
+function argusGlass(size, uid) {
+  uid = String(uid || 'a' + Math.random().toString(36).slice(2, 7)).replace(/[^\w-]/g, '');
+  const id = n => `${n}${uid}`;
+  let dots = '';
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    if (c === 2 && r === 1) continue;
+    const x = 26 + c * 16, y = 26 + r * 16, o = .5 + .16 * ((c + r) % 3);
+    dots += `<circle cx="${x}" cy="${y}" r="3.9" fill="url(#${id('bead')})" opacity="${o.toFixed(2)}"/><circle cx="${x}" cy="${y}" r="3.9" fill="none" stroke="#ffffff" stroke-opacity="${(o * .7).toFixed(2)}" stroke-width=".5"/><circle cx="${x - 1.2}" cy="${y - 1.3}" r="1.1" fill="#ffffff" opacity="${(o * .9).toFixed(2)}"/>`;
+  }
+  // the ring: a glass annulus, tinted light through it, a bright pupil
+  const ring = 'M58 30a12 12 0 1 1 0 24a12 12 0 1 1 0-24zM58 36.2a5.8 5.8 0 1 0 0 11.6a5.8 5.8 0 1 0 0-11.6z';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true" class="gmark"><defs>
+    <linearGradient id="${id('t')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2b2e"/><stop offset=".55" stop-color="#121213"/><stop offset="1" stop-color="#050506"/></linearGradient>
+    <radialGradient id="${id('tg')}" cx=".62" cy=".42" r=".6"><stop offset="0" stop-color="#3b86ff" stop-opacity=".34"/><stop offset="1" stop-color="#3b86ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id('rim')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".42"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".08"/><stop offset="1" stop-color="#ffffff" stop-opacity=".22"/></linearGradient>
+    <linearGradient id="${id('bead')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".85"/><stop offset="1" stop-color="#cfd3da" stop-opacity=".35"/></linearGradient>
+    <linearGradient id="${id('g')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".78"/><stop offset=".5" stop-color="#eef3ff" stop-opacity=".5"/><stop offset="1" stop-color="#cfdcff" stop-opacity=".38"/></linearGradient>
+    <filter id="${id('s')}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    <clipPath id="${id('c')}"><rect width="100" height="100" rx="26"/></clipPath>
+    <clipPath id="${id('rc')}"><path d="${ring}" clip-rule="evenodd"/></clipPath>
+  </defs>
+  <g clip-path="url(#${id('c')})">
+    <rect width="100" height="100" fill="url(#${id('t')})"/>
+    <rect width="100" height="100" fill="url(#${id('tg')})"/>
+    <ellipse cx="50" cy="-14" rx="70" ry="30" fill="#ffffff" opacity=".035"/>
+    ${dots}
+    <circle cx="58" cy="42" r="15" fill="#3b86ff" opacity=".35" filter="url(#${id('s')})"/>
+    <path d="${ring}" fill="url(#${id('g')})" fill-rule="evenodd"/>
+    <g clip-path="url(#${id('rc')})">
+      <ellipse cx="66" cy="52" rx="9" ry="10" fill="#3b86ff" opacity=".95" filter="url(#${id('s')})"/>
+      <ellipse cx="50" cy="32" rx="7" ry="5" fill="#9cc2ff" opacity=".6" filter="url(#${id('s')})"/>
+    </g>
+    <path d="${ring}" fill="none" fill-rule="evenodd" stroke="#ffffff" stroke-opacity=".85" stroke-width=".7"/>
+    <circle cx="58" cy="42" r="3.7" fill="#ffffff"/>
+  </g>
+  <rect x=".6" y=".6" width="98.8" height="98.8" rx="25.4" fill="none" stroke="url(#${id('rim')})" stroke-width="1.2"/>
+  <rect x="2.2" y="2.2" width="95.6" height="95.6" rx="24" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="1"/>
+</svg>`;
+}
+// feature marks: Websites (browser windows), Design files (image cards), Ask Argus (round bubbles)
+const featureLogo = (kind, size, uid) => glassMark(kind === 'argus' ? 'chat' : kind, size, uid);
 
 // ---------------- Ask Argus: a focused scan from a request in plain words ----------------
 // One conversation per place it lives: Home, Websites, Design files and the Ask Argus screen.
@@ -336,7 +406,7 @@ function askCard(ctx, opts = {}) {
   const p = c.plan, ready = p && (p.kinds.length || p.ai.length), run = S.running;
   const lastAtt = [...c.messages].reverse().find(m => m.role === 'user' && m.att && (m.att.url || m.att.files.length));
   const target = ctx === 'web' ? 'website' : ctx === 'files' ? 'files' : p ? p.target : 'either';
-  const mark = `<span class="who">${featureLogo('argus', 24, 'w' + ctx)}</span>`;
+  const mark = `<span class="who">${glassMark('argus', 26, 'w' + ctx)}</span>`;
   const thread = c.messages.map((m, i) => m.role === 'user'
     ? `<div class="bubble me">${m.att && (m.att.url || m.att.files.length) ? `<span class="chips" style="margin-bottom:6px">${attChips(c, m.att)}</span>` : ''}${esc(m.text)}</div>`
     : `<div class="bubble argus">${mark}<span>${esc(m.text)}${m.note ? `<span class="lbl" style="display:block;margin-top:6px">${esc(m.note)}</span>` : ''}${i === c.messages.length - 1 && ready ? planChips(p) : ''}</span></div>`).join('');
