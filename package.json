@@ -1,7 +1,7 @@
 {
   "name": "sitescanner",
   "productName": "SiteScanner",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Paste a website or drop web files: find design mistakes at desktop, iPad and phone sizes, preview fixes, and get UX/UI advice grounded in your standards.",
   "main": "src/main/main.js",
   "license": "UNLICENSED",

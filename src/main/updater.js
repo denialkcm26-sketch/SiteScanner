@@ -6,7 +6,9 @@
 //        script swaps it into place once SiteScanner has quit, then opens the new version.
 //   Windows: the installer runs silently into the same folder and starts the new version.
 const electron = () => require('electron'); // loaded when used, so the version helpers can be tested without Electron
-const fs = require('fs');
+// Electron's own fs treats .asar files as folders, which breaks deleting or moving a downloaded app
+// (its Contents/Resources/app.asar). original-fs is plain Node fs; outside Electron (tests) fall back to fs.
+const fs = (() => { try { return require('original-fs'); } catch (e) { return require('fs'); } })();
 const path = require('path');
 const { EventEmitter } = require('events');
 const pkg = require('../../package.json');
@@ -137,6 +139,14 @@ fi
 [ "$5" = "noopen" ] || /usr/bin/open "$DEST"
 `;
 
+function clearOldUpdates(temp) {
+  let left = 0;
+  for (const n of fs.readdirSync(temp)) if (/^sitescanner-update/.test(n)) {
+    try { fs.rmSync(path.join(temp, n), { recursive: true, force: true }); } catch (e) { left++; }
+  }
+  return left;
+}
+
 async function install() {
   const { app, shell } = electron();
   const { spawn, execFile } = require('child_process');
@@ -151,8 +161,10 @@ async function install() {
 
   if (process.platform === 'darwin' && downloaded.endsWith('.zip')) {
     const where = canSwapInPlace();
-    const work = path.join(app.getPath('temp'), 'sitescanner-update');
-    fs.rmSync(work, { recursive: true, force: true });
+    // a fresh folder each time; leftovers from earlier updates are cleared but can't block this one
+    const temp = app.getPath('temp');
+    clearOldUpdates(temp);
+    const work = path.join(temp, `sitescanner-update-${Date.now()}`);
     fs.mkdirSync(work, { recursive: true });
     await new Promise((resolve, reject) => execFile('/usr/bin/ditto', ['-x', '-k', downloaded, work], e => (e ? reject(new Error('Could not unpack the update: ' + e.message)) : resolve())));
     const newApp = fs.readdirSync(work).find(n => n.endsWith('.app'));
@@ -178,4 +190,4 @@ async function install() {
   return { action: 'folder', file: downloaded };
 }
 
-module.exports = { check, download, install, events, newer, pickAsset, repo, canSwapInPlace, SWAP_SCRIPT, state: () => ({ latest, downloaded }) };
+module.exports = { check, download, install, events, newer, pickAsset, repo, canSwapInPlace, SWAP_SCRIPT, state: () => ({ latest, downloaded, clearOldUpdates }) };

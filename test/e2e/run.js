@@ -67,6 +67,22 @@ module.exports = async function run({ Scan, local, store, applyDecisions, score 
     check(b.result.pages.length === 2, `scanned both pages from the zip (got ${b.result.pages.length})`);
     check(b.kinds.includes('contrast') && b.kinds.includes('broken-link'), 'zip scan found contrast and the broken link');
 
+    // 0. updater: a leftover downloaded app (with a real .asar inside) must not block the next update
+    {
+      const ofs = require('original-fs');
+      const temp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ss-upd-'));
+      const res = path.join(temp, 'sitescanner-update', 'SiteScanner.app', 'Contents', 'Resources');
+      ofs.mkdirSync(res, { recursive: true });
+      const realAsar = path.join(process.resourcesPath, 'default_app.asar');
+      if (ofs.existsSync(realAsar)) ofs.copyFileSync(realAsar, path.join(res, 'app.asar'));
+      else ofs.writeFileSync(path.join(res, 'app.asar'), 'x');
+      let plainFails = false;
+      try { fs.rmSync(path.join(temp, 'sitescanner-update'), { recursive: true, force: true }); } catch (e) { plainFails = /ENOTDIR/.test(e.code + e.message); }
+      console.log(`  [update] Electron's fs ${plainFails ? 'fails' : 'does not fail'} on the leftover app (the old bug)`);
+      const left = require('../../src/main/updater').clearOldUpdates(temp);
+      check(left === 0 && !ofs.existsSync(path.join(temp, 'sitescanner-update')), 'updater clears a leftover downloaded app');
+    }
+
     // 4. images and PDFs
     const FILES = path.join(__dirname, '..', 'fixtures', 'files');
     const fimp = local.importFiles([path.join(FILES, 'post.png'), path.join(FILES, 'brochure.pdf')]);
