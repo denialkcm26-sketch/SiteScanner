@@ -348,6 +348,53 @@
     return { title: document.title, lang: document.documentElement.lang || '', url: location.href, height: document.documentElement.scrollHeight, headings, navigation, ctas, forms };
   }
 
+  // ---------- focused scans: page text for the AI, and finding quoted text on the page ----------
+  function pageText(max) {
+    let t = '';
+    try { t = clean((document.body && document.body.innerText) || ''); } catch (e) { }
+    return t.slice(0, max || 12000);
+  }
+  // items: [{ quote }]. Returns, for each, the box of the quoted words (exact, from a text range) and the
+  // smallest visible element holding them, or null when the text isn't on the page.
+  function locate(items) {
+    const visibleNode = el => el && !el.closest(SKIP) && !hiddenAncestor(el) && (() => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })();
+    const nodes = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n && nodes.length < 20000; n = walker.nextNode()) if (n.nodeValue && n.nodeValue.trim()) nodes.push(n);
+    return (items || []).slice(0, 40).map(it => {
+      let out = null;
+      safe('locate', () => {
+        const q = clean(it.quote || '');
+        if (q.length < 2) return;
+        for (const ci of [false, true]) {
+          for (const n of nodes) {
+            const v = n.nodeValue.replace(/\s+/g, ' ');
+            const at = ci ? v.toLowerCase().indexOf(q.toLowerCase()) : v.indexOf(q);
+            if (at < 0 || !visibleNode(n.parentElement)) continue;
+            // map the position back to the original text (whitespace was collapsed)
+            const raw = n.nodeValue; let i = 0, j = 0;
+            while (j < at && i < raw.length) { if (/\s/.test(raw[i])) { while (i < raw.length && /\s/.test(raw[i])) i++; j++; } else { i++; j++; } }
+            const range = document.createRange();
+            range.setStart(n, Math.min(i, raw.length)); range.setEnd(n, Math.min(raw.length, i + q.length));
+            const r = range.getBoundingClientRect();
+            const el = n.parentElement, sl = sel(el);
+            out = { sel: sl, gsel: sl.replace(/:nth-of-type\(\d+\)/g, ''), text: txt(el), where: where(el), x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), w: Math.max(4, Math.round(r.width)), h: Math.max(4, Math.round(r.height)) };
+            return;
+          }
+        }
+        // the quote spans several inline elements: the smallest text block that holds it
+        let best = null;
+        for (const el of document.querySelectorAll(TEXT)) {
+          if (!visibleNode(el)) continue;
+          const v = clean(el.innerText || '');
+          if (v.toLowerCase().includes(q.toLowerCase()) && (!best || v.length < clean(best.innerText).length)) best = el;
+        }
+        if (best) { const r = best.getBoundingClientRect(), sl = sel(best); out = { sel: sl, gsel: sl.replace(/:nth-of-type\(\d+\)/g, ''), text: txt(best), where: where(best), x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), w: Math.round(r.width), h: Math.round(r.height) }; }
+      });
+      return out;
+    });
+  }
+
   const screenSafe = device => { let r = []; safe('on-screen checks', () => { r = screen(device); }); return r; };
-  window.DSScan = { statics, screen: screenSafe, links, outline, errors: () => errors.slice(), version: 3 };
+  window.DSScan = { statics, screen: screenSafe, links, outline, text: pageText, locate, errors: () => errors.slice(), version: 4 };
 })();

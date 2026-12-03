@@ -51,7 +51,16 @@ class Scan extends EventEmitter {
     this.signedIn = (settings.signins || []).includes(new URL(this.url).hostname);
     // progress: units of work are page × screen size; the total grows as the crawl finds pages (up to the limit)
     this.unitsDone = 0; this.sub = 0; this.seen = null; this.phase = 'pages'; this.pctLast = 0;
+    // a focused scan keeps only the checks the person asked for, and may ask the AI to look for more
+    this.focus = require('./focus').clean(opts.focus);
+    const hasAI = settings.provider && settings.provider !== 'copy';
+    this.focusAI = !!(this.focus && this.focus.ai.length && hasAI);
+    this.aiLeft = Math.max(1, +settings.aiFilePages || 20);
+    this.aiDev = this.devices.includes('desktop') ? 'desktop' : this.devices[0];
+    this.aiNote = this.focus && this.focus.ai.length && !hasAI ? 'The AI part of this focused scan was skipped: add an AI key in Settings → AI.' : '';
+    this.aiChecked = 0;
   }
+  keep(f) { return !this.focus || f.ai || this.focus.kinds.includes(f.kind); }
 
   cancel() { this.cancelled = true; }
   pct() {
@@ -73,7 +82,7 @@ class Scan extends EventEmitter {
     const scan = {
       id: this.id, site: this.site, url: this.url, label: this.label, local: this.local, startedAt: new Date().toISOString(), finishedAt: null,
       devices: this.devices, limit: this.limit, signedIn: this.signedIn, status: 'running',
-      pages: [], issues: [], errors: []
+      pages: [], issues: [], errors: [], focus: this.focus || null, ai: this.focus ? { enabled: this.focusAI, checked: 0, note: this.aiNote } : undefined
     };
     store.saveScan(scan);
     this.log('Opening the scanner browser…');
@@ -123,7 +132,7 @@ class Scan extends EventEmitter {
           this.unitsDone = pageStart + di; this.sub = 0;
           this.log(`Page ${idx} of up to ${this.limit} · ${DEVICES[dev].label} · ${page.path}`, { page: idx, device: dev });
           try {
-            const r = await withTimeout(this.scanOne(url, dev, `${String(idx).padStart(3, '0')}-${dev}.png`), 180000, 'Checking this page took more than 3 minutes, so it was skipped.');
+            const r = await withTimeout(this.scanOne(url, dev, `${String(idx).padStart(3, '0')}-${dev}.png`), this.focusAI && dev === this.aiDev ? 330000 : 180000, 'Checking this page took more than 3 minutes, so it was skipped.');
             if (r.status >= 400) {
               // a missing page: not scanned as a page; links pointing to it are reported as broken links
               const blocked = [401, 403, 429, 503].includes(r.status);
@@ -140,7 +149,8 @@ class Scan extends EventEmitter {
             page.shots[dev] = r.shot;
             page.sizes[dev] = r.size;
             if (dev === 'desktop' || !page.outline) page.outline = r.outline;
-            findings.push(...r.findings.map(f => ({ ...f, device: dev })));
+            findings.push(...r.findings.filter(f => this.keep(f)).map(f => ({ ...f, device: dev })));
+            if (scan.ai) { scan.ai.checked = this.aiChecked; scan.ai.note = this.aiNote; scan.ai.enabled = this.focusAI || this.aiChecked > 0; }
             for (const m of r.engineErrors || []) scan.errors.push({ url, device: dev, error: 'A check failed: ' + m });
             if (dev === this.devices[0] || dev === 'desktop') {
               for (const l of r.links) {
@@ -163,7 +173,8 @@ class Scan extends EventEmitter {
         scan.issues.push(...mergeFindings(page.path, findings));
         store.saveScan(scan);
       }
-      if (!this.cancelled) { this.phase = 'links'; await this.checkLinks(scan, allLinks); }
+      if (!this.cancelled && (!this.focus || this.focus.kinds.includes('broken-link'))) { this.phase = 'links'; await this.checkLinks(scan, allLinks); }
+      if (scan.ai && this.focusAI && this.aiLeft <= 0 && !this.aiNote) scan.ai.note = `The AI checked the first ${this.aiChecked} pages. Change the limit in Settings → Scan defaults.`;
     } finally {
       try { dbg.detach(); } catch (e) { }
       this.win.destroy();
@@ -240,8 +251,47 @@ class Scan extends EventEmitter {
       format: 'png', captureBeyondViewport: this.fullPage,
       clip: { x: 0, y: 0, width: d.width, height, scale: 1 }
     });
-    fs.writeFileSync(path.join(this.dir, 'shots', shotName), Buffer.from(shot.data, 'base64'));
-    return { status, finalUrl, title, outline, links, engineErrors, findings: dedupeAcrossSteps(findings), shot: 'shots/' + shotName, size: { width: d.width, height } };
+    const png = Buffer.from(shot.data, 'base64');
+    fs.writeFileSync(path.join(this.dir, 'shots', shotName), png);
+    const auto = dedupeAcrossSteps(findings);
+    // focused scan: the AI looks for what was asked, once per page, on the main screen size
+    if (this.focusAI && dev === this.aiDev && this.aiLeft > 0 && !this.cancelled) auto.push(...await this.focusCheck(url, d, png, height, js));
+    return { status, finalUrl, title, outline, links, engineErrors, findings: auto, shot: 'shots/' + shotName, size: { width: d.width, height } };
+  }
+
+  async focusCheck(url, d, png, height, js) {
+    const { nativeImage } = require('electron');
+    const ai = require('./ai');
+    const out = [];
+    try {
+      this.log(`AI focus check · ${new URL(url).pathname}`, { ai: true });
+      const img = nativeImage.createFromBuffer(png);
+      const { width } = img.getSize();
+      const tiles = [], n = Math.min(4, Math.ceil(height / d.height));
+      for (let k = 0; k < n; k++) {
+        const y = k * d.height, h = Math.min(d.height, height - y);
+        if (h < 40) break;
+        let t = img.crop({ x: 0, y, width, height: h });
+        if (width > 1100) t = t.resize({ width: 1100, quality: 'good' });
+        tiles.push({ data: t.toJPEG(82).toString('base64'), label: `${d.label} (${width}px wide), ${y}–${y + h}px of a ${height}px page`, y, h });
+      }
+      const text = await js('DSScan.text(12000)').catch(() => '');
+      const items = await withTimeout(ai.pageFocusFindings({ tiles, text, focus: this.focus, url }), 150000, 'The AI check took too long.');
+      const locs = items.some(i => i.quote) ? await js(`DSScan.locate(${JSON.stringify(items.map(i => ({ quote: i.quote })))})`).catch(() => []) : [];
+      items.forEach((it, i) => {
+        const loc = locs[i];
+        const t = tiles[it.screen - 1] || tiles[0];
+        const box = loc || { x: Math.round(it.box.x / 100 * width), y: Math.round(t.y + it.box.y / 100 * t.h), w: Math.max(8, Math.round(it.box.w / 100 * width)), h: Math.max(8, Math.round(it.box.h / 100 * t.h)), where: '', text: it.quote || '' };
+        const sel = loc ? loc.sel : `${it.kind}@${Math.round(box.x / 8)},${Math.round(box.y / 8)}`;
+        out.push({ kind: it.kind, ...box, sel, gsel: loc ? loc.gsel + '|' + it.kind + '|' + (it.quote || it.title) : sel, text: it.quote || box.text || '', where: box.where || '', title: it.title, detail: it.detail, advice: it.advice, source: it.source, ai: true, css: null, fix: 'advice' });
+      });
+      this.aiLeft--; this.aiChecked++;
+    } catch (e) {
+      this.aiNote = 'The AI part of this focused scan stopped: ' + (e.message || e);
+      this.focusAI = false;
+      this.log(this.aiNote, { error: true });
+    }
+    return out;
   }
 
   // Same-site links: ask the server for each one (with your signed-in session) and flag the ones that fail.

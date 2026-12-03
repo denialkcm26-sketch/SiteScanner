@@ -169,6 +169,13 @@ handle('local:pick', async kind => {
   });
   return r.canceled ? null : r.filePaths;
 });
+// focused scans: turn what the person asked for into a plan (Claude when an AI key is set, keyword rules otherwise)
+handle('focus:plan', async messages => {
+  const st = store.getSettings();
+  const p = st.provider;
+  const hasAI = !!(p && p !== 'copy' && (p !== 'anthropic' || secrets.getSecret('anthropic.apiKey')) && (p !== 'foundry' || secrets.getSecret('foundry.apiKey')));
+  return require('./focus').plan(messages, st, hasAI);
+});
 handle('local:import', paths => local.importFiles((paths || []).map(String)));
 handle('scan:cancel', id => { const s = running.get(id); if (s) s.cancel(); return true; });
 handle('scan:list', () => store.listScans());

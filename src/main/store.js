@@ -70,7 +70,7 @@ function listScans() {
     for (const id of subdirs(dir)) {
       let s; try { s = readJSON(path.join(dir, id, 'scan.json'), null); } catch (e) { s = null; }
       if (!s || typeof s !== 'object') continue;
-      out.push({ site, id, url: s.url, label: s.label, kind: s.kind || 'web', startedAt: s.startedAt, finishedAt: s.finishedAt, pages: (s.pages || []).length, devices: s.devices, signedIn: s.signedIn, status: s.status, summary: s.summary || null, hasReview: fs.existsSync(path.join(dir, id, 'review.json')) });
+      out.push({ site, id, url: s.url, label: s.label, kind: s.kind || 'web', startedAt: s.startedAt, finishedAt: s.finishedAt, pages: (s.pages || []).length, devices: s.devices, signedIn: s.signedIn, status: s.status, summary: s.summary || null, focus: s.focus ? (s.focus.title || 'custom') : null, hasReview: fs.existsSync(path.join(dir, id, 'review.json')) });
     }
   }
   return out.sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));

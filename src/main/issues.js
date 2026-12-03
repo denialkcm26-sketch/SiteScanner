@@ -8,7 +8,8 @@ const hash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
 function mergeFindings(pagePath, findings) {
   const map = new Map();
   for (const f of findings) {
-    const key = hash(pagePath + '|' + f.kind + '|' + f.sel);
+    // AI findings can share an element (two typos in one paragraph): their wording keeps them apart
+    const key = hash(pagePath + '|' + f.kind + '|' + f.sel + (f.ai ? '|' + (f.text || f.title || '') : ''));
     let it = map.get(key);
     if (!it) {
       it = { key, page: pagePath, kind: f.kind, sel: f.sel, gsel: f.gsel, text: f.text, where: f.where, detail: f.detail, css: f.css || null, fix: f.fix || (f.css ? 'css' : null), attr: f.attr, value: f.value, devices: [], perDevice: {} };

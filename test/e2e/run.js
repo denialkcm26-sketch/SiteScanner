@@ -104,6 +104,31 @@ module.exports = async function run({ Scan, local, store, applyDecisions, score 
     check(f.result.ai && typeof f.result.ai.note === 'string' && f.result.ai.note.length > 0, `AI check explained itself: ${f.result.ai && f.result.ai.note}`);
     console.log('  [files] ' + f.issues.map(i => `${i.page} ${i.kind}: ${i.detail}`).join('\n  [files] '));
 
+    // 5. focused scans keep only what was asked for
+    const fw = await scan({ url: base, limit: 5, devices: ['desktop', 'phone'], focus: { kinds: ['contrast', 'tiny-text'], ai: [] } }, 'focused web');
+    check(fw.result.status === 'done' && fw.issues.length > 0, `focused website scan found something (${fw.issues.length})`);
+    check(fw.issues.every(i => ['contrast', 'tiny-text'].includes(i.kind)), `focused website scan kept only contrast and tiny text (${fw.kinds.join(', ')})`);
+    check(fw.result.focus && fw.result.focus.kinds.length === 2, 'focus saved with the scan');
+    const fimp2 = local.importFiles([path.join(FILES, 'post.png'), path.join(FILES, 'brochure.pdf')]);
+    const ff = await scan({ files: fimp2, label: fimp2.label, focus: { kinds: ['low-res'], ai: ['Spelling mistakes and typos'] } }, 'focused files');
+    check(ff.issues.length > 0 && ff.issues.every(i => i.kind === 'low-res'), `focused file scan kept only low resolution (${ff.kinds.join(', ')})`);
+    check(ff.result.ai && /AI/.test(ff.result.ai.note || ''), `focused AI part explained without a key: ${ff.result.ai && ff.result.ai.note}`);
+
+    // 6. finding quoted words on a page (how typos found by the AI are marked)
+    {
+      const { BrowserWindow } = require('electron');
+      const w = new BrowserWindow({ show: false, width: 1280, height: 900, webPreferences: { sandbox: true } });
+      await w.loadURL(base);
+      await w.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'engine', 'checks.js'), 'utf8'));
+      const locs = await w.webContents.executeJavaScript(`DSScan.locate([{ quote: 'deliberate design' }, { quote: 'not on this page at all' }, { quote: 'DELIBERATE DESIGN' }])`);
+      check(locs[0] && locs[0].w > 20 && locs[0].h > 5 && /h1/i.test(locs[0].sel), `found the quoted words on the page (${JSON.stringify(locs[0])})`);
+      check(locs[1] === null, 'text that is not on the page is not found');
+      check(locs[2] && locs[2].sel === locs[0].sel, 'finding ignores letter case when needed');
+      const text = await w.webContents.executeJavaScript('DSScan.text(500)');
+      check(/deliberate design mistakes/.test(text), 'page text is read for the AI');
+      w.destroy();
+    }
+
     // optional: real sites given by the person running the test (comma separated), reported but not pass/fail
     for (const u of (process.env.SITESCANNER_E2E_SITES || '').split(',').map(x => x.trim()).filter(Boolean)) {
       try {

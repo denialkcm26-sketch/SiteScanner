@@ -38,7 +38,11 @@ class FileScan extends EventEmitter {
     this.dir = store.scanDir(this.site, this.id);
     this.devices = ['file'];
     this.cancelled = false;
-    this.ai = settings.aiFileCheck !== false && settings.provider && settings.provider !== 'copy';
+    const hasAI = settings.provider && settings.provider !== 'copy';
+    // a focused scan runs the AI only when the person asked for something only it can see
+    this.focus = require('./focus').clean(opts.focus);
+    this.ai = this.focus ? !!(this.focus.ai.length && hasAI) : !!(settings.aiFileCheck !== false && hasAI);
+    this.aiMissing = !!(this.focus && this.focus.ai.length && !hasAI);
     this.aiPages = Math.max(0, +settings.aiFilePages || 20);
     this.done = 0; this.total = f.files.length; this.pctLast = 0;
   }
@@ -53,7 +57,7 @@ class FileScan extends EventEmitter {
     const scan = {
       id: this.id, site: this.site, url: this.url, label: this.label, local: true, kind: 'files', startedAt: new Date().toISOString(), finishedAt: null,
       devices: this.devices, limit: this.imp.files.length, signedIn: false, status: 'running', files: this.imp.files.map(f => f.rel),
-      pages: [], issues: [], errors: [], ai: { enabled: !!this.ai, checked: 0, note: '' }
+      pages: [], issues: [], errors: [], ai: { enabled: !!this.ai, checked: 0, note: '' }, focus: this.focus || null
     };
     store.saveScan(scan);
 
@@ -120,12 +124,12 @@ class FileScan extends EventEmitter {
           const shotName = `${String(idx).padStart(3, '0')}-file.png`;
           fs.writeFileSync(path.join(this.dir, 'shots', shotName), Buffer.from(r.png.split(',')[1], 'base64'));
           const page = { url: enc(f.rel) + (n ? `#page=${n}` : ''), path: pagePath, title, status: 200, shots: { file: 'shots/' + shotName }, sizes: { file: { width: r.width, height: r.height } }, outline: null, fileType: f.type, file: f.rel, pageNo: n || null, natural: r.natural || null, pt: r.pt || null, text: r.text || '' };
-          const findings = r.findings.map(x => ({ ...x, device: 'file' }));
+          const findings = r.findings.filter(x => !this.focus || this.focus.kinds.includes(x.kind)).map(x => ({ ...x, device: 'file' }));
           // pages of one PDF that differ in size from its first page
           if (n && r.pt) {
             const first = sizes.get(f.rel);
             if (!first) sizes.set(f.rel, r.pt);
-            else if (Math.abs(first.width - r.pt.width) > 3 || Math.abs(first.height - r.pt.height) > 3) {
+            else if ((!this.focus || this.focus.kinds.includes('page-size')) && (Math.abs(first.width - r.pt.width) > 3 || Math.abs(first.height - r.pt.height) > 3)) {
               findings.push({ kind: 'page-size', device: 'file', x: null, y: null, w: null, h: null, where: `Page ${n}`, detail: `This page is ${mm(r.pt.width)} × ${mm(r.pt.height)} mm, while page 1 is ${mm(first.width)} × ${mm(first.height)} mm. Mixed sizes look unfinished and print badly unless they are intended (a fold-out, say).` });
             }
           }
@@ -147,7 +151,7 @@ class FileScan extends EventEmitter {
           const page = pages[k];
           this.log(`AI design check: ${page.title} (${k + 1} of ${pages.length})`, { ai: true });
           try {
-            const found = await ai.fileFindings(scan, page, scan.issues.filter(i => i.page === page.path));
+            const found = await ai.fileFindings(scan, page, scan.issues.filter(i => i.page === page.path), this.focus);
             scan.issues.push(...mergeFindings(page.path, found.map(x => withSel({ ...x, device: 'file' }))));
             scan.ai.checked++;
             store.saveScan(scan);
@@ -160,7 +164,8 @@ class FileScan extends EventEmitter {
           this.emit('progress', { scanId: this.id, site: this.site, pct: this.pct() });
         }
         if (scan.pages.length > pages.length && !scan.ai.note) scan.ai.note = `The AI checked the first ${pages.length} of ${scan.pages.length} pages. Change the limit in Settings → Scan defaults.`;
-      } else if (!this.ai) scan.ai.note = 'Set up an AI provider in Settings to also check alignment, spacing, hierarchy and typos.';
+      } else if (this.aiMissing) scan.ai.note = 'The AI part of this focused scan was skipped: add an AI key in Settings → AI.';
+      else if (!this.ai && !this.focus) scan.ai.note = 'Set up an AI provider in Settings to also check alignment, spacing, hierarchy and typos.';
     } finally {
       this.win.destroy();
       for (const f of [HARNESS, '__ss_files.js', '__ss_pdf.js', '__ss_pdf.worker.js']) try { fs.rmSync(path.join(folder, f), { force: true }); } catch (e) { }

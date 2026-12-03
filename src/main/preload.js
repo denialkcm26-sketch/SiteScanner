@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('ds', {
     reveal: f => call('report:reveal', f),
     saveAs: f => call('report:saveAs', f)
   },
+  focus: { plan: messages => call('focus:plan', messages) },
   local: {
     pick: kind => call('local:pick', kind),
     import: paths => call('local:import', paths),

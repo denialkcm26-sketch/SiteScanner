@@ -150,3 +150,18 @@ test('built-in knowledge sources stay listed and cannot be removed; your own can
   assert.strictEqual(idx[idx.length - 1].id, 'abc');
   store.init(tmp);
 });
+
+test('focused scans: plain requests become a plan of checks', () => {
+  const focus = require('../src/main/focus');
+  const plan = t => focus.ruleBased([{ role: 'user', text: t }]);
+  let p = plan('I just want to check text mistakes, typos or if there is just one word in the next row');
+  assert.deepStrictEqual(p.kinds, ['lone-word']);
+  assert.ok(p.ai.some(a => /typos/i.test(a)) && p.ai.some(a => /single word/i.test(a)));
+  p = plan('are all images good resolution on example.com');
+  assert.ok(p.kinds.includes('low-res') && !p.kinds.includes('no-alt'), 'specific words win over the general "images"');
+  assert.strictEqual(p.target, 'website'); assert.strictEqual(p.url, 'https://example.com');
+  p = plan('check my instagram posts for low contrast and small text');
+  assert.deepStrictEqual(p.kinds.sort(), ['contrast', 'tiny-text']); assert.strictEqual(p.target, 'files');
+  assert.strictEqual(focus.clean({ kinds: ['not-a-check'], ai: [] }), null, 'nothing valid means no focus');
+  assert.deepStrictEqual(focus.clean({ kinds: ['contrast', 'ai-typo', 'nope'], ai: [' x '] }).kinds, ['contrast'], 'only automatic checks are kept as kinds');
+});

@@ -21,6 +21,8 @@ const I = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', up: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', ipad: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>',
   phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  chat: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4V16h0A1.5 1.5 0 0 1 4 14.5z"/><path d="M8.5 9h7M8.5 12h4.5"/>',
+  send: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>',
   files: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
@@ -173,7 +175,7 @@ function miniRow(x) {
   const sm = x.summary, name = siteName(x);
   return `<button class="inner mini" data-act="openScan" data-site="${esc(x.site)}" data-id="${esc(x.id)}">
     <span class="avatar">${x.kind === 'files' ? svg('files', 16) : esc(name[0].toUpperCase())}</span>
-    <span style="min-width:0;flex:1"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span><span class="lbl">${plural(x.pages, 'page')} · ${fmt(x.startedAt)}${x.status === 'running' ? ' · running' : ''}</span></span>
+    <span style="min-width:0;flex:1"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span><span class="lbl">${plural(x.pages, 'page')} · ${fmt(x.startedAt)}${x.focus ? ' · focused' : ''}${x.status === 'running' ? ' · running' : ''}</span></span>
     <span style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap"><span class="dot" style="background:#e5484d"></span>${sm ? sm.open : '–'}</span>
     <span class="disp" style="font-size:22px;min-width:40px;text-align:right;color:${sm && sm.overall < 70 ? '#c76b00' : '#0a64f0'}">${sm ? sm.overall : '–'}</span></button>`;
 }
@@ -192,7 +194,7 @@ function renderDashboard() {
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const stat = (label, value, sub, color) => `<div class="card stat"><span class="lbl">${label}</span><span class="disp" style="font-size:40px;line-height:1.05;color:${color || 'var(--ink)'}">${value}</span><span class="lbl">${sub}</span></div>`;
   const statusRow = (ok, title, sub, to) => `<button class="inner statusrow" data-act="nav" data-to="${to}"><span class="dot" style="background:${ok ? '#0f9488' : '#c76b00'};width:10px;height:10px"></span><span style="flex:1;min-width:0;text-align:left"><b style="display:block;font-size:14px">${title}</b><span class="lbl">${sub}</span></span>${svg('right', 16)}</button>`;
-  view.innerHTML = header(hello, 'What would you like Argus to look at today?', providerPill()) + `
+  view.innerHTML = header(hello, 'What would you like Argus to look at today?', providerPill()) + askCard() + `
   ${run ? `<section class="card dashrun" id="dashrun"><span class="spin"></span><span style="flex:1;min-width:0"><b style="display:block" id="drmsg">${esc(S.status || 'Starting…')}</b><span class="pbar" style="display:block;margin-top:10px"><i id="drbar" style="width:${S.pct || 0}%"></i></span></span><span class="disp ppct" id="drpct">${S.pct || 0}%</span><button class="pill sm" data-act="nav" data-to="${run.kind === 'files' ? 'files' : 'web'}">See details</button></section>` : ''}
   <div class="choose">
     <section class="card choice">
@@ -248,6 +250,77 @@ function renderDashboard() {
   </div>`;
   $('#dashurl').addEventListener('submit', e => { e.preventDefault(); startScan({ url: $('#durl').value.trim() }); });
   wireDrop();
+  wireAsk();
+}
+
+// ---------------- Ask Argus: a focused scan from a request in plain words ----------------
+const ASK_EXAMPLES = ['Only check typos and spelling', 'Find single words left alone on the last line', 'Check the spacing in the text', 'Are all the images sharp?', 'Just contrast and small text'];
+function planChips(p) {
+  const auto = p.kinds.map(k => `<span class="tag"><span class="dot" style="background:${COLORS[catOf(k)]}"></span>${esc(kindLabel(k))}</span>`).join('');
+  const ai = p.ai.map(a => `<span class="tag aitag">${svg('review', 12)} ${esc(a)}</span>`).join('');
+  return `${auto ? `<div class="plangroup"><span class="lbl">Automatic checks</span><div class="chips">${auto}</div></div>` : ''}${ai ? `<div class="plangroup"><span class="lbl">The AI will look for</span><div class="chips">${ai}</div></div>` : ''}`;
+}
+function askCard() {
+  const c = S.chat || (S.chat = { messages: [], plan: null, busy: false });
+  const p = c.plan, ready = p && (p.kinds.length || p.ai.length), run = S.running;
+  const thread = c.messages.map((m, i) => m.role === 'user'
+    ? `<div class="bubble me">${esc(m.text)}</div>`
+    : `<div class="bubble argus"><span class="who">${'<svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#0a64f0"/><circle cx="58" cy="42" r="9.5" fill="none" stroke="#fff" stroke-width="5"/><circle cx="58" cy="42" r="3.8" fill="#fff"/><g fill="#fff" opacity=".5"><circle cx="26" cy="26" r="3.6"/><circle cx="42" cy="26" r="3.6"/><circle cx="26" cy="42" r="3.6"/><circle cx="26" cy="58" r="3.6"/><circle cx="42" cy="58" r="3.6"/><circle cx="58" cy="74" r="3.6"/><circle cx="74" cy="58" r="3.6"/></g></svg>'}</span><span>${esc(m.text)}${m.note ? `<span class="lbl" style="display:block;margin-top:6px">${esc(m.note)}</span>` : ''}${i === c.messages.length - 1 && ready ? planChips(p) : ''}</span></div>`).join('');
+  return `<section class="card askcard" id="ask">
+    <div style="display:flex;align-items:flex-start;gap:14px">
+      <span class="choice-ico" style="background:#0a64f01a;color:#0a64f0;width:44px;height:44px;border-radius:14px">${svg('chat', 22)}</span>
+      <div style="flex:1;min-width:0"><h2 class="disp" style="margin:0;font-size:22px">Ask Argus</h2><p class="mut" style="margin:4px 0 0">Say what you want checked, and Argus looks only for that.</p></div>
+      ${c.messages.length ? '<button type="button" class="linkbtn" data-act="askReset">Start over</button>' : ''}
+    </div>
+    ${thread ? `<div class="thread" id="thread">${thread}${c.busy ? '<div class="bubble argus"><span class="spin"></span><span class="mut">Working out what to check…</span></div>' : ''}</div>` : ''}
+    ${ready ? `<div class="asktarget">
+      ${p.target !== 'files' ? `<form class="urlform" id="askurl" style="margin:0;flex:1 1 320px"><label for="aurl" class="sr">Website address</label>${svg('link')}<input id="aurl" type="text" inputmode="url" placeholder="https://example.com" value="${esc(p.url || '')}" spellcheck="false" ${run ? 'disabled' : ''}><button class="btn" type="submit" ${run ? 'disabled' : ''}>Scan website ${svg('arrow', 18)}</button></form>` : ''}
+      ${p.target !== 'website' ? `<button type="button" class="${p.target === 'files' ? 'btn' : 'ghost'}" data-act="pickFiles" data-kind="design" data-focus="1" ${run ? 'disabled' : ''}>${svg('up', 18)}Choose images or PDFs</button>` : ''}
+    </div>` : ''}
+    <form class="askform" id="askform">
+      <label for="askin" class="sr">What should Argus check?</label>
+      <textarea id="askin" rows="1" placeholder="${c.messages.length ? 'Add or change something, e.g. “also check the images”' : 'e.g. “Only check typos and words left alone on the last line”'}" ${c.busy ? 'disabled' : ''}></textarea>
+      <button class="btn" type="submit" aria-label="Send" ${c.busy ? 'disabled' : ''}>${svg('send', 18)}</button>
+    </form>
+    ${c.messages.length ? '' : `<div class="chips">${ASK_EXAMPLES.map(x => `<button type="button" class="pill sm" data-act="askExample" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}
+  </section>`;
+}
+async function askSend(text) {
+  const c = S.chat;
+  text = String(text || '').trim();
+  if (!text || c.busy) return;
+  c.messages.push({ role: 'user', text }); c.busy = true; renderAsk();
+  try {
+    const r = await window.ds.focus.plan(c.messages.map(m => ({ role: m.role, text: m.text })));
+    c.plan = r.plan; c.messages.push({ role: 'argus', text: r.reply, note: r.note || '' });
+  } catch (e) { c.messages.push({ role: 'argus', text: 'Something went wrong: ' + (e.message || e) }); }
+  c.busy = false; renderAsk();
+  const inp = $('#askin'); if (inp) inp.focus();
+}
+function renderAsk() {
+  const box = $('#ask'); if (!box) return;
+  box.outerHTML = askCard();
+  wireAsk();
+  const t = $('#thread'); if (t) t.scrollTop = t.scrollHeight;
+}
+function wireAsk() {
+  const f = $('#askform'); if (!f) return;
+  const inp = $('#askin');
+  const grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(140, inp.scrollHeight) + 'px'; };
+  inp.addEventListener('input', grow);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); askSend(inp.value); } });
+  f.addEventListener('submit', e => { e.preventDefault(); askSend(inp.value); });
+  const u = $('#askurl');
+  if (u) u.addEventListener('submit', e => { e.preventDefault(); startScan({ url: $('#aurl').value.trim(), focus: S.chat.plan }); });
+  const box = $('#ask');
+  ['dragenter', 'dragover'].forEach(t => box.addEventListener(t, e => { if (S.chat.plan) { e.preventDefault(); box.classList.add('over'); } }));
+  ['dragleave', 'drop'].forEach(t => box.addEventListener(t, () => box.classList.remove('over')));
+  box.addEventListener('drop', e => {
+    if (!S.chat.plan || S.running) return;
+    e.preventDefault();
+    const paths = [...e.dataTransfer.files].map(x => window.ds.local.pathFor(x)).filter(Boolean);
+    if (paths.length) importAndScan(paths, S.chat.plan);
+  });
 }
 function updateDash() {
   const box = $('#dashrun');
@@ -343,7 +416,7 @@ function recentRow(x) {
   const sm = x.summary;
   const name = siteName(x);
   return `<button class="inner recent" data-act="openScan" data-site="${esc(x.site)}" data-id="${esc(x.id)}">
-    <span style="display:flex;align-items:center;gap:14px;min-width:0"><span class="avatar">${esc(name[0].toUpperCase())}</span><span style="min-width:0"><span style="display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span><span class="lbl">${x.kind === 'files' ? 'Images and PDFs' : x.url.startsWith('dslocal:') ? 'Local files' : x.signedIn ? 'Signed in' : 'Public site'}${x.status === 'running' ? ' · running' : x.status === 'cancelled' ? ' · stopped early' : ''}${x.hasReview ? ' · AI review' : ''}</span></span></span>
+    <span style="display:flex;align-items:center;gap:14px;min-width:0"><span class="avatar">${esc(name[0].toUpperCase())}</span><span style="min-width:0"><span style="display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span><span class="lbl">${x.kind === 'files' ? 'Images and PDFs' : x.url.startsWith('dslocal:') ? 'Local files' : x.signedIn ? 'Signed in' : 'Public site'}${x.status === 'running' ? ' · running' : x.status === 'cancelled' ? ' · stopped early' : ''}${x.focus ? ' · focused: ' + esc(x.focus) : ''}${x.hasReview ? ' · AI review' : ''}</span></span></span>
     <span>${plural(x.pages, 'page')}</span>
     <span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#e5484d"></span>${sm ? sm.open : '–'} open</span>
     <span class="disp" style="font-size:22px;color:${sm && sm.overall < 70 ? '#c76b00' : '#0a64f0'}">${sm ? sm.overall : '–'}</span>
@@ -363,16 +436,16 @@ async function startScan(opts) {
     const pb = $('#scanprog'); if (pb) pb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 }
-async function importAndScan(paths) {
+async function importAndScan(paths, focus) {
   await guard(async () => {
     toast('Preparing files…');
     const r = await window.ds.local.import(paths);
     if (r.kind === 'files') {
       toast([r.images ? plural(r.images, 'image') : '', r.pdfs ? plural(r.pdfs, 'PDF') : ''].filter(Boolean).join(' and ') + ' ready to check');
-      return startScan({ files: r, label: r.label });
+      return startScan({ files: r, label: r.label, focus });
     }
     toast(`${r.pages} pages found in ${r.label}`);
-    await startScan({ url: r.entry, seeds: r.seeds, label: r.label, limit: Math.max(r.pages, 1) });
+    await startScan({ url: r.entry, seeds: r.seeds, label: r.label, limit: Math.max(r.pages, 1), focus });
   });
 }
 
@@ -426,14 +499,15 @@ function renderScan() {
   if (isFile) S.mode = 'shot';
   const pages = scan.pages.map(p => `<option value="${esc(p.path)}" ${p.path === S.page ? 'selected' : ''}>${isFile ? esc(p.title) : esc(p.title ? p.title.slice(0, 50) + ' · ' : '') + esc(p.path)}</option>`).join('');
   const nFiles = isFile ? (scan.files || []).length : 0;
-  const aiNote = isFile && scan.ai && scan.ai.note ? `<div class="inner" style="padding:12px 16px;display:flex;gap:10px;align-items:center;font-size:14px">${svg('review', 18)}<span style="flex:1">${esc(scan.ai.note)}</span>${!scan.ai.checked ? `<button class="pill sm" data-act="nav" data-to="settings">Settings</button>` : ''}</div>` : '';
+  const focusNote = scan.focus ? `<div class="inner" style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:14px">${svg('chat', 18)}<b>Focused scan</b><span class="mut">Only these were checked:</span>${planChips(scan.focus).replace(/<span class="lbl">[^<]*<\/span>/g, '')}</div>` : '';
+  const aiNote = scan.ai && scan.ai.note ? `<div class="inner" style="padding:12px 16px;display:flex;gap:10px;align-items:center;font-size:14px">${svg('review', 18)}<span style="flex:1">${esc(scan.ai.note)}</span>${!scan.ai.checked ? `<button class="pill sm" data-act="nav" data-to="settings">Settings</button>` : ''}</div>` : '';
   const seg = isFile ? '' : scan.devices.map(d => `<button class="pill ${d === S.device ? 'on' : ''}" data-act="device" data-dev="${d}" aria-pressed="${d === S.device}">${svg(d, 16)}${S.info.devices[d].width}</button>`).join('');
-  view.innerHTML = header(esc(siteName(scan)), `${isFile ? `${plural(scan.pages.length, 'page')} from ${plural(nFiles, 'file')}${scan.ai && scan.ai.checked ? ` · AI checked ${scan.ai.checked}` : ''}` : `${plural(scan.pages.length, 'page')} · ${plural(scan.devices.length, 'screen size')}`} · scanned ${fmt(scan.startedAt)}${scan.status === 'cancelled' ? ' · stopped early' : ''}${scan.errors.length ? ` · ${scan.errors.length} could not be scanned` : ''}`,
+  view.innerHTML = header(esc(siteName(scan)), `${isFile ? `${plural(scan.pages.length, 'page')} from ${plural(nFiles, 'file')}${scan.ai && scan.ai.checked ? ` · AI checked ${scan.ai.checked}` : ''}` : `${plural(scan.pages.length, 'page')} · ${plural(scan.devices.length, 'screen size')}`} · scanned ${fmt(scan.startedAt)}${scan.focus ? ' · focused: ' + esc(scan.focus.title || 'custom') : ''}${scan.status === 'cancelled' ? ' · stopped early' : ''}${scan.errors.length ? ` · ${scan.errors.length} could not be scanned` : ''}`,
     `${seg ? `<div class="seg" role="group" aria-label="Screen size">${seg}</div>` : ''}
      <button class="ghost" data-act="nav" data-to="reports">${svg('down', 18)}Export</button>
      <button class="btn" data-act="nav" data-to="review">${svg('review', 18)}AI review</button>`) + `
   <div class="scores" id="scores"></div>
-  ${aiNote}
+  ${focusNote}${aiNote}
   <div class="row">
     <section class="card" style="flex:1 1 420px;padding:22px;display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
@@ -532,7 +606,7 @@ function fileIssueCard(i, n) {
   </div></article>`;
 }
 function issueCard(i, n) {
-  if (S.data.scan.kind === 'files') return fileIssueCard(i, n);
+  if (S.data.scan.kind === 'files' || i.ai) return fileIssueCard(i, n);
   const sel = S.selected === i.key;
   const css = fixCss(i, S.device);
   const pv = !!S.previews[i.key];
@@ -973,7 +1047,9 @@ const actions = {
     if (!set.size) return toast('Keep at least one screen size.', true);
     saveSettings({ devices: Object.keys(S.info.devices).filter(k => set.has(k)) }).then(render);
   },
-  pickFiles: async el => { const paths = await window.ds.local.pick(el && el.dataset.kind); if (paths && paths.length) importAndScan(paths); },
+  pickFiles: async el => { const paths = await window.ds.local.pick(el && el.dataset.kind); if (paths && paths.length) importAndScan(paths, el && el.dataset.focus === '1' && S.chat ? S.chat.plan : null); },
+  askExample: el => askSend(el.dataset.q),
+  askReset: () => { S.chat = { messages: [], plan: null, busy: false }; renderAsk(); const i = $('#askin'); if (i) i.focus(); },
   toggleFileAI: () => { saveSettings({ aiFileCheck: !(S.settings.aiFileCheck !== false) }).then(() => render()); },
   back: () => travel(-1),
   forward: () => travel(1),
