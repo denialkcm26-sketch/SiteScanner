@@ -53,7 +53,9 @@ The updater only works while the repository is public, because it reads releases
 
 ## Using it
 
-**Websites** (Home). Paste a URL and press **Scan site**, or drop a `.zip` / `.html` files, images or PDFs onto the box (or press **Choose files**). Choose the screen sizes and how many same-site pages to crawl (default 20). While a scan runs, a bar shows how far it has got as a percentage; **Show details** opens the step-by-step log.
+**Home** is a dashboard: choose what to scan (a website or design files), see a scan's progress, your average design score, open and fixed mistakes, your latest website scans and design file checks, which mistake groups need attention, and the status of the AI key, knowledge sources and updates.
+
+**Websites** (second button in the sidebar). Paste a URL and press **Scan site**, or drop a `.zip` / `.html` files, images or PDFs onto the box (or press **Choose files**). Choose the screen sizes and how many same-site pages to crawl (default 20). While a scan runs, a bar shows how far it has got as a percentage; **Show details** opens the step-by-step log.
 
 **Design files** (second button in the sidebar) is for images and PDFs, kept apart from website scans. Drop PNG, JPEG, WebP, GIF, AVIF, BMP or SVG files, PDFs, or a `.zip` of them. Each image and each PDF page is checked and shown with numbered marks, like a web page. TIFF, HEIC, PSD, Figma and Sketch files aren't read directly; export them as PNG, JPEG or PDF first.
 

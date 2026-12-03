@@ -164,6 +164,17 @@ label.lbl { display: block; margin-bottom: 6px; }
 .upd .notes-md { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink2); max-height: 160px; overflow: auto; white-space: pre-wrap; }
 .setnav { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* home dashboard */
+.choose { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 22px; }
+.choice { display: flex; flex-direction: column; gap: 18px; }
+.choice-ico { width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 22px; }
+.stat { display: flex; flex-direction: column; gap: 6px; padding: 22px 24px; }
+.mini { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+.mini:hover, .statusrow:hover { border-color: #c7ccd4; }
+.statusrow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; cursor: pointer; color: inherit; font: inherit; }
+.dashrun { display: flex; align-items: center; gap: 16px; padding: 18px 24px; }
+
 /* design files: a bigger drop area */
 .drop-lg { padding: 26px 26px; min-height: 120px; }
 
@@ -217,6 +228,7 @@ label.lbl { display: block; margin-bottom: 6px; }
   .setrow { border-bottom-color: #2a2a2d; }
   .pbar { background: rgba(255,255,255,.08); }
   .disclose { color: var(--mut); }
+  .mini:hover, .statusrow:hover { border-color: #46464b; }
   .disclose:hover { color: #ffffff; }
 }
 

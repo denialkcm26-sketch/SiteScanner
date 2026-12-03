@@ -21,6 +21,7 @@ const I = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', up: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', ipad: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>',
   phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>',
   files: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>'
 };
@@ -77,7 +78,7 @@ function go(screen) {
   view.scrollTop = 0;
 }
 function render() {
-  ({ home: renderHome, files: renderFiles, scan: renderScan, review: renderReview, knowledge: renderKnowledge, settings: renderSettings, reports: renderReports })[S.screen]();
+  ({ home: renderDashboard, web: renderHome, files: renderFiles, scan: renderScan, review: renderReview, knowledge: renderKnowledge, settings: renderSettings, reports: renderReports })[S.screen]();
 }
 const header = (title, sub, acts = '') => `<header class="head"><div style="min-width:0"><h1 class="title disp">${title}</h1><p class="sub">${sub}</p></div><div class="acts">${acts}</div></header>`;
 const providerPill = () => {
@@ -94,7 +95,7 @@ function renderHome() {
   const webScans = S.scans.filter(x => x.kind !== 'files');
   const last = webScans.find(x => x.summary);
   const otherRun = run && run.kind === 'files';
-  view.innerHTML = header('Argus', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', providerPill()) + `
+  view.innerHTML = header('Websites', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', providerPill()) + `
   <div class="row">
     <section class="card hero">
       <div class="eyebrow">New scan</div>
@@ -138,6 +139,99 @@ function wireDrop() {
     if (paths.length) importAndScan(paths);
   });
 }
+// ---------------- home: the dashboard ----------------
+function latestPerSite(list) {
+  const seen = new Set(), out = [];
+  for (const x of list) if (x.summary && !seen.has(x.site)) { seen.add(x.site); out.push(x); }
+  return out;
+}
+function miniRow(x) {
+  const sm = x.summary, name = siteName(x);
+  return `<button class="inner mini" data-act="openScan" data-site="${esc(x.site)}" data-id="${esc(x.id)}">
+    <span class="avatar">${x.kind === 'files' ? svg('files', 16) : esc(name[0].toUpperCase())}</span>
+    <span style="min-width:0;flex:1"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span><span class="lbl">${plural(x.pages, 'page')} · ${fmt(x.startedAt)}${x.status === 'running' ? ' · running' : ''}</span></span>
+    <span style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap"><span class="dot" style="background:#e5484d"></span>${sm ? sm.open : '–'}</span>
+    <span class="disp" style="font-size:22px;min-width:40px;text-align:right;color:${sm && sm.overall < 70 ? '#c76b00' : '#0a64f0'}">${sm ? sm.overall : '–'}</span></button>`;
+}
+function renderDashboard() {
+  const s = S.settings, run = S.running;
+  const web = S.scans.filter(x => x.kind !== 'files'), files = S.scans.filter(x => x.kind === 'files');
+  const latest = latestPerSite(S.scans);
+  const sum = k => latest.reduce((n, x) => n + (x.summary[k] || 0), 0);
+  const avg = latest.length ? Math.round(latest.reduce((n, x) => n + x.summary.overall, 0) / latest.length) : null;
+  const cats = {}; latest.forEach(x => Object.entries(x.summary.categories || {}).forEach(([c, n]) => { cats[c] = (cats[c] || 0) + n; }));
+  const maxCat = Math.max(1, ...Object.values(cats));
+  const kbReady = S.kb.filter(k => k.status === 'ready').length;
+  const hasAI = s.provider === 'copy' || Object.keys(S.secrets || {}).some(k => S.secrets[k]);
+  const upd = S.update && S.update.latest && S.update.latest.available ? S.update.latest : null;
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const stat = (label, value, sub, color) => `<div class="card stat"><span class="lbl">${label}</span><span class="disp" style="font-size:40px;line-height:1.05;color:${color || 'var(--ink)'}">${value}</span><span class="lbl">${sub}</span></div>`;
+  const statusRow = (ok, title, sub, to) => `<button class="inner statusrow" data-act="nav" data-to="${to}"><span class="dot" style="background:${ok ? '#0f9488' : '#c76b00'};width:10px;height:10px"></span><span style="flex:1;min-width:0;text-align:left"><b style="display:block;font-size:14px">${title}</b><span class="lbl">${sub}</span></span>${svg('right', 16)}</button>`;
+  view.innerHTML = header(hello, 'What would you like Argus to look at today?', providerPill()) + `
+  ${run ? `<section class="card dashrun" id="dashrun"><span class="spin"></span><span style="flex:1;min-width:0"><b style="display:block" id="drmsg">${esc(S.status || 'Starting…')}</b><span class="pbar" style="display:block;margin-top:10px"><i id="drbar" style="width:${S.pct || 0}%"></i></span></span><span class="disp ppct" id="drpct">${S.pct || 0}%</span><button class="pill sm" data-act="nav" data-to="${run.kind === 'files' ? 'files' : 'web'}">See details</button></section>` : ''}
+  <div class="choose">
+    <section class="card choice">
+      <span class="choice-ico" style="background:#0a64f01a;color:#0a64f0">${svg('web', 26)}</span>
+      <div><h2 class="disp" style="margin:0;font-size:24px">Scan a website</h2><p class="mut" style="margin:6px 0 0">Every page at desktop, iPad and phone sizes. Paste a link, or drop a .zip or .html files.</p></div>
+      <form class="urlform" id="dashurl" style="margin:0">
+        <label for="durl" class="sr">Website address</label>${svg('link')}
+        <input id="durl" type="text" inputmode="url" placeholder="https://example.com" autocomplete="url" spellcheck="false" ${run ? 'disabled' : ''}>
+        <button class="btn" type="submit" ${run ? 'disabled' : ''}>Scan ${svg('arrow', 18)}</button>
+      </form>
+      <div class="lbl" style="display:flex;flex-wrap:wrap;gap:6px 14px"><span>${s.devices.map(d => S.info.devices[d] ? S.info.devices[d].label : d).join(' · ')}</span><span>Up to ${s.crawlLimit} pages</span><a href="#" data-act="nav" data-to="web">More options</a></div>
+    </section>
+    <section class="card choice">
+      <span class="choice-ico" style="background:#7c4dff1a;color:#7c4dff">${svg('files', 26)}</span>
+      <div><h2 class="disp" style="margin:0;font-size:24px">Check design files</h2><p class="mut" style="margin:6px 0 0">Social posts, banners, posters, slides and PDFs. Every image and page marked with what's wrong.</p></div>
+      <div class="drop" id="drop" style="margin:0">
+        <span class="up">${svg('up')}</span>
+        <span style="flex:1 1 160px;min-width:0"><span style="display:block;font-weight:600">Drop images or PDFs</span><span class="lbl">PNG, JPEG, WebP, SVG, PDF…</span></span>
+        <button type="button" class="ghost" data-act="pickFiles" data-kind="design" ${run ? 'disabled' : ''}>Choose files</button>
+      </div>
+      <div class="lbl" style="display:flex;flex-wrap:wrap;gap:6px 14px"><span>AI design check ${s.aiFileCheck !== false && s.provider !== 'copy' ? 'on' : 'off'}</span><a href="#" data-act="nav" data-to="files">More options</a></div>
+    </section>
+  </div>
+  <div class="stats">
+    ${stat('Average design score', avg == null ? '–' : avg, latest.length ? `from the latest scan of ${latest.length} ${latest.length === 1 ? 'site or file set' : 'sites and file sets'}` : 'run a scan to see it', avg != null && avg < 70 ? '#c76b00' : '#0a64f0')}
+    ${stat('Open mistakes', latest.length ? sum('open') : '–', 'still to fix in your latest scans', '#e5484d')}
+    ${stat('Fixed', latest.length ? sum('resolved') : '–', 'marked resolved', '#0f9488')}
+    ${stat('Scans', S.scans.length, `${plural(web.length, 'website scan')} · ${plural(files.length, 'file check')}`)}
+  </div>
+  <div class="row">
+    <section class="card" style="flex:1 1 380px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h2 class="h" style="display:flex;align-items:center;gap:10px">${svg('web', 18)}Latest websites</h2>${web.length ? '<a href="#" data-act="nav" data-to="web">See all</a>' : ''}</div>
+      ${web.length ? web.slice(0, 5).map(miniRow).join('') : '<p class="mut" style="margin:0">No website scans yet. Paste a link above to start.</p>'}
+    </section>
+    <section class="card" style="flex:1 1 380px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h2 class="h" style="display:flex;align-items:center;gap:10px">${svg('files', 18)}Latest design files</h2>${files.length ? '<a href="#" data-act="nav" data-to="files">See all</a>' : ''}</div>
+      ${files.length ? files.slice(0, 5).map(miniRow).join('') : '<p class="mut" style="margin:0">No design files checked yet. Drop images or PDFs above.</p>'}
+    </section>
+  </div>
+  <div class="row">
+    <section class="card" style="flex:1.4 1 420px;display:flex;flex-direction:column;gap:14px">
+      <h2 class="h">Where the mistakes are</h2>
+      <p class="lbl" style="margin:-6px 0 4px">Open mistakes by group, across the latest scan of each site and file set.</p>
+      ${latest.length ? Object.entries(S.info.categories).map(([c, n]) => `<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${COLORS[c]}"></span>${esc(n)}</span><b>${cats[c] || 0}</b></div><div class="bar"><i style="width:${(cats[c] || 0) / maxCat * 100}%;background:${COLORS[c]}"></i></div></div>`).join('') : '<p class="mut" style="margin:0">Your first scan will fill this in.</p>'}
+    </section>
+    <section class="card" style="flex:1 1 320px;display:flex;flex-direction:column;gap:10px">
+      <h2 class="h" style="margin-bottom:6px">Status</h2>
+      ${statusRow(hasAI, s.provider === 'copy' ? 'AI: copy to Claude' : hasAI ? 'AI reviews ready' : 'Add an AI key', s.provider === 'copy' ? 'Reports are copied into a Claude chat' : hasAI ? `${esc(S.info.providers[s.provider].label)} · ${esc(s.models[s.provider] || '')}` : 'Needed for AI reviews and the AI design check', 'settings')}
+      ${statusRow(kbReady === S.kb.length && S.kb.length > 0, 'Knowledge sources', `${kbReady} of ${S.kb.length} ready · ${S.kb.filter(k => k.builtin).length} built in`, 'knowledge')}
+      ${statusRow(!upd, upd ? `Update to ${esc(upd.version)}` : 'Argus is up to date', upd ? 'Install it from Settings → Updates' : `Version ${esc(S.info.version || '')}`, 'settings')}
+      ${statusRow(true, 'Saved reports', `${plural(S.reports.length, 'report')} exported`, 'reports')}
+    </section>
+  </div>`;
+  $('#dashurl').addEventListener('submit', e => { e.preventDefault(); startScan({ url: $('#durl').value.trim() }); });
+  wireDrop();
+}
+function updateDash() {
+  const box = $('#dashrun');
+  if (!box) return renderDashboard();
+  $('#drmsg').textContent = S.status || 'Starting…';
+  $('#drpct').textContent = (S.pct || 0) + '%';
+  $('#drbar').style.width = (S.pct || 0) + '%';
+}
 const otherRunNote = where => `<div class="inner" style="margin-top:22px;padding:14px 18px;display:flex;align-items:center;gap:12px"><span class="spin"></span><span style="flex:1">${where === 'files' ? 'Checking design files' : 'Scanning a website'}: ${S.pct || 0}%</span><button class="pill sm" data-act="nav" data-to="${where}">See progress</button></div>`;
 function recentList(list, title, col1, col2, empty) {
   return `<section class="card">
@@ -169,7 +263,7 @@ function renderFiles() {
         <button type="button" class="pill ${ai ? 'on' : ''}" data-act="toggleFileAI" aria-pressed="${ai}" ${s.provider === 'copy' ? 'disabled title="Set up an AI provider in Settings first"' : ''}>${svg('review', 16)}AI design check ${ai ? 'on' : 'off'}</button>
         <span class="lbl">${ai ? `Also checks alignment, spacing, hierarchy and typos on up to ${s.aiFilePages || 20} pages, with ${esc(S.info.providers[s.provider].label)}.` : s.provider === 'copy' ? 'Add an AI key in Settings to also check alignment, spacing, hierarchy and typos.' : 'Only the automatic checks will run.'}</span>
       </div>
-      ${run && !otherRun ? progressBlock() : otherRun ? otherRunNote('home') : ''}
+      ${run && !otherRun ? progressBlock() : otherRun ? otherRunNote('web') : ''}
     </section>
     <section class="card" style="flex:1 1 320px;padding:30px;display:flex;flex-direction:column;gap:16px">
       <h2 class="h">What gets checked</h2>
@@ -198,7 +292,8 @@ function progressBlock() {
 }
 // Update the progress block in place, so the bar moves smoothly and the open log keeps its scroll position.
 function updateProgress() {
-  if (S.screen !== 'home' && S.screen !== 'files') return;
+  if (S.screen === 'home') return updateDash();
+  if (S.screen !== 'web' && S.screen !== 'files') return;
   const box = $('#scanprog');
   if (!box) return render();
   const pct = S.pct || 0;
@@ -240,7 +335,7 @@ async function startScan(opts) {
   await guard(async () => {
     const r = await window.ds.scan.start({ ...opts, url, limit: opts.limit || limit, devices: S.settings.devices });
     S.running = { ...r, kind: opts.files ? 'files' : 'web' }; S.log = ['Starting…']; S.pct = 0; S.status = 'Starting…'; S.errs = 0;
-    if (opts.files && S.screen !== 'files') go('files'); else if (!opts.files && S.screen !== 'home') go('home'); else render();
+    if (opts.files && S.screen !== 'files') go('files'); else if (!opts.files && S.screen !== 'web') go('web'); else render();
     const pb = $('#scanprog'); if (pb) pb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 }
@@ -938,7 +1033,7 @@ window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz
       S.log.push(p.msg);
       if (p.error) S.errs = (S.errs || 0) + 1; else S.status = p.msg;
     }
-    if (p.failed) { S.running = null; toast(p.msg, true); note(p.msg, 'bad'); if (S.screen === 'home' || S.screen === 'files') render(); return; }
+    if (p.failed) { S.running = null; toast(p.msg, true); note(p.msg, 'bad'); if (['home', 'web', 'files'].includes(S.screen)) render(); return; }
     updateProgress();
   });
   window.ds.scan.onDone(async p => {
