@@ -24,7 +24,8 @@ const I = {
   chat: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4V16h0A1.5 1.5 0 0 1 4 14.5z"/><path d="M8.5 9h7M8.5 12h4.5"/>',
   send: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
-  web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>',
+  web: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M3 9h18"/><path d="M6 6.8h.01M8.5 6.8h.01M11 6.8h.01" stroke-width="2.4"/><path d="M7 13.5h6M7 16h10" opacity=".7"/>',
+  argus: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5z"/><circle cx="12" cy="10" r="2.6"/><path d="M12 10h.01" stroke-width="2.6"/>',
   files: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>'
 };
@@ -103,8 +104,15 @@ function go(screen, opts = {}) {
   render();
   view.scrollTop = 0;
 }
+function tintFor(screen) {
+  if (screen === 'web' || screen === 'files' || screen === 'argus') return screen;
+  if ((screen === 'scan' || screen === 'review') && S.data) return S.data.scan.kind === 'files' ? 'files' : 'web';
+  return '';
+}
 function render() {
-  ({ home: renderDashboard, web: renderHome, files: renderFiles, scan: renderScan, review: renderReview, knowledge: renderKnowledge, settings: renderSettings, reports: renderReports })[S.screen]();
+  const tint = tintFor(S.screen);
+  if (tint) view.dataset.tint = tint; else delete view.dataset.tint;
+  ({ home: renderDashboard, web: renderHome, files: renderFiles, argus: renderArgus, scan: renderScan, review: renderReview, knowledge: renderKnowledge, settings: renderSettings, reports: renderReports })[S.screen]();
 }
 const header = (title, sub, acts = '') => `<header class="head"><div class="headmain">${histNav()}<div style="min-width:0"><h1 class="title disp" title="${String(title).replace(/<[^>]*>/g, '')}">${title}</h1><p class="sub">${sub}</p></div></div><div class="acts">${acts}</div></header>`;
 const providerPill = () => {
@@ -124,7 +132,7 @@ function renderHome() {
   view.innerHTML = header('Websites', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', providerPill()) + `
   <div class="row">
     <section class="card hero">
-      <div class="eyebrow">New scan</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">${featureLogo('web', 40, 'hw')}<div class="eyebrow">Website scan</div></div>
       <h2 class="disp">Find the design mistakes on any page</h2>
       <p class="mut" style="margin:0 0 28px;font-size:16px;max-width:540px">Paste a link or drop your web files. A real browser opens every page at three screen sizes, marks each problem and suggests a fix.</p>
       <form class="urlform" id="urlform">
@@ -148,10 +156,12 @@ function renderHome() {
       ${last ? lastCard(last) : `<h2 class="h">Last scan</h2><p class="mut">Your website scans will show up here.</p>`}
     </section>
   </div>
+  ${askCard('web')}
   ${recentList(webScans, 'Recent website scans', 'Site', 'Crawled', 'No website scans yet.')}`;
   $('#urlform').addEventListener('submit', e => { e.preventDefault(); startScan({ url: $('#url').value.trim() }); });
   $('#limit').addEventListener('change', e => saveSettings({ crawlLimit: +e.target.value }));
   wireDrop();
+  wireAsk();
   const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
 }
 function wireDrop() {
@@ -194,11 +204,11 @@ function renderDashboard() {
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const stat = (label, value, sub, color) => `<div class="card stat"><span class="lbl">${label}</span><span class="disp" style="font-size:40px;line-height:1.05;color:${color || 'var(--ink)'}">${value}</span><span class="lbl">${sub}</span></div>`;
   const statusRow = (ok, title, sub, to) => `<button class="inner statusrow" data-act="nav" data-to="${to}"><span class="dot" style="background:${ok ? '#0f9488' : '#c76b00'};width:10px;height:10px"></span><span style="flex:1;min-width:0;text-align:left"><b style="display:block;font-size:14px">${title}</b><span class="lbl">${sub}</span></span>${svg('right', 16)}</button>`;
-  view.innerHTML = header(hello, 'What would you like Argus to look at today?', providerPill()) + askCard() + `
+  view.innerHTML = header(hello, 'What would you like Argus to look at today?', providerPill()) + askCard('home') + `
   ${run ? `<section class="card dashrun" id="dashrun"><span class="spin"></span><span style="flex:1;min-width:0"><b style="display:block" id="drmsg">${esc(S.status || 'Starting…')}</b><span class="pbar" style="display:block;margin-top:10px"><i id="drbar" style="width:${S.pct || 0}%"></i></span></span><span class="disp ppct" id="drpct">${S.pct || 0}%</span><button class="pill sm" data-act="nav" data-to="${run.kind === 'files' ? 'files' : 'web'}">See details</button></section>` : ''}
   <div class="choose">
-    <section class="card choice">
-      <span class="choice-ico" style="background:#0a64f01a;color:#0a64f0">${svg('web', 26)}</span>
+    <section class="card choice" data-tint="web">
+      ${featureLogo('web', 56, 'dw')}
       <div><h2 class="disp" style="margin:0;font-size:24px">Scan a website</h2><p class="mut" style="margin:6px 0 0">Every page at desktop, iPad and phone sizes. Paste a link, or drop a .zip or .html files.</p></div>
       <form class="urlform" id="dashurl" style="margin:0">
         <label for="durl" class="sr">Website address</label>${svg('link')}
@@ -207,8 +217,8 @@ function renderDashboard() {
       </form>
       <div class="lbl" style="display:flex;flex-wrap:wrap;gap:6px 14px"><span>${s.devices.map(d => S.info.devices[d] ? S.info.devices[d].label : d).join(' · ')}</span><span>Up to ${s.crawlLimit} pages</span><a href="#" data-act="nav" data-to="web">More options</a></div>
     </section>
-    <section class="card choice">
-      <span class="choice-ico" style="background:#7c4dff1a;color:#7c4dff">${svg('files', 26)}</span>
+    <section class="card choice" data-tint="files">
+      ${featureLogo('files', 56, 'df')}
       <div><h2 class="disp" style="margin:0;font-size:24px">Check design files</h2><p class="mut" style="margin:6px 0 0">Social posts, banners, posters, slides and PDFs. Every image and page marked with what's wrong.</p></div>
       <div class="drop" id="drop" style="margin:0">
         <span class="up">${svg('up')}</span>
@@ -253,45 +263,135 @@ function renderDashboard() {
   wireAsk();
 }
 
+// Feature marks for Argus: soft-gradient tiles with frosted glass shapes.
+// web   – Lagoon (teal): a cluster of soft lenses, the pages being watched
+// files – Moss (green): a glass ribbon curling round, a page turning
+// argus – Argus blue: a glass speech bubble holding the watching eye
+function featureLogo(kind, size, uid) {
+  uid = uid || kind + Math.random().toString(36).slice(2, 7);
+  const id = n => `${n}-${uid}`;
+  const tile = (stops, light) => `<radialGradient id="${id('bg')}" cx=".18" cy=".1" r="1.25"><stop offset="0" stop-color="${stops[0]}"/><stop offset=".42" stop-color="${stops[1]}"/><stop offset=".78" stop-color="${stops[2]}"/><stop offset="1" stop-color="${stops[3]}"/></radialGradient>
+    <radialGradient id="${id('hl')}" cx=".25" cy=".2" r=".6"><stop offset="0" stop-color="${light}" stop-opacity=".75"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></radialGradient>
+    <filter id="${id('b6')}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="${id('b3')}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4"/></filter>
+    <clipPath id="${id('c')}"><rect width="100" height="100" rx="26"/></clipPath>`;
+  let defs = '', art = '';
+  if (kind === 'web') {
+    defs = tile(['#e9f8fb', '#38b6cf', '#0a5a72', '#021a24'], '#ffffff') + `<linearGradient id="${id('d')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6fbff"/><stop offset="1" stop-color="#a5e9f7"/></linearGradient>`;
+    art = `<ellipse cx="44" cy="40" rx="13" ry="17" transform="rotate(-38 44 40)" fill="#dff7fc" opacity=".85" filter="url(#${id('b6')})"/>
+      <ellipse cx="64" cy="38" rx="7.5" ry="13" fill="url(#${id('d')})"/>
+      <ellipse cx="40" cy="64" rx="14" ry="10" fill="url(#${id('d')})"/>
+      <ellipse cx="60" cy="58" rx="7" ry="8" fill="url(#${id('d')})"/>
+      <ellipse cx="74" cy="56" rx="4.6" ry="6.4" transform="rotate(15 74 56)" fill="url(#${id('d')})"/>
+      <ellipse cx="56" cy="75" rx="6.8" ry="5.2" transform="rotate(-20 56 75)" fill="url(#${id('d')})"/>
+      <ellipse cx="70" cy="70" rx="3.6" ry="4.8" transform="rotate(25 70 70)" fill="url(#${id('d')})"/>`;
+  } else if (kind === 'files') {
+    defs = tile(['#effae8', '#6cc444', '#1f6b18', '#06200a'], '#ffffff') + `<linearGradient id="${id('r')}" x1=".2" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#ffffff" stop-opacity=".95"/><stop offset="1" stop-color="#e9ffd9" stop-opacity=".35"/></linearGradient>
+      <linearGradient id="${id('g')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#d9f5c8" stop-opacity=".25"/></linearGradient>`;
+    art = `<path d="M63 22c13 3 20 14 17 27-2 9-8 14-14 16-4 1-7-2-6-6l2-9c1-6-2-11-8-12-9-2-17 6-19 16-2 11 4 19 14 21l12 2c4 1 5 6 1 8-6 3-14 4-22 2C21 83 13 68 17 51c5-21 25-33 46-29z" fill="url(#${id('r')})" opacity=".35" filter="url(#${id('b6')})"/>
+      <path d="M63 22c13 3 20 14 17 27-2 9-8 14-14 16-4 1-7-2-6-6l2-9c1-6-2-11-8-12-9-2-17 6-19 16-2 11 4 19 14 21l12 2c4 1 5 6 1 8-6 3-14 4-22 2C21 83 13 68 17 51c5-21 25-33 46-29z" fill="url(#${id('r')})"/>
+      <path d="M30 70c4 6 11 10 19 11l11 2c3 1 4 4 1 6-6 3-14 3-21 1-8-3-13-9-14-17 1-3 3-4 4-3z" fill="url(#${id('g')})" stroke="#ffffff" stroke-opacity=".6" stroke-width=".8"/>`;
+  } else {
+    defs = tile(['#eef4ff', '#4b8dff', '#0b3fb0', '#020f33'], '#ffffff') + `<linearGradient id="${id('q')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset="1" stop-color="#dbe8ff" stop-opacity=".55"/></linearGradient>`;
+    art = `<path d="M24 30c0-6 5-10 11-10h30c6 0 11 4 11 10v22c0 6-5 10-11 10H46l-12 11c-2 2-5 1-5-2v-9h0c-3-1-5-5-5-9z" fill="#ffffff" opacity=".4" filter="url(#${id('b6')})"/>
+      <path d="M24 30c0-6 5-10 11-10h30c6 0 11 4 11 10v22c0 6-5 10-11 10H46l-12 11c-2 2-5 1-5-2v-9h0c-3-1-5-5-5-9z" fill="url(#${id('q')})" stroke="#ffffff" stroke-opacity=".8" stroke-width=".8"/>
+      <circle cx="50" cy="41" r="9.5" fill="none" stroke="#0b3fb0" stroke-width="4.2"/>
+      <circle cx="50" cy="41" r="3.6" fill="#0b3fb0"/>
+      <circle cx="61" cy="31" r="2.4" fill="#4b8dff"/><circle cx="36" cy="51" r="1.8" fill="#4b8dff" opacity=".7"/><circle cx="66" cy="50" r="1.6" fill="#4b8dff" opacity=".6"/>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true" class="flogo"><defs>${defs}</defs><g clip-path="url(#${id('c')})"><rect width="100" height="100" fill="url(#${id('bg')})"/><ellipse cx="22" cy="14" rx="40" ry="26" fill="url(#${id('hl')})"/>${art}</g><rect x=".5" y=".5" width="99" height="99" rx="25.5" fill="none" stroke="#ffffff" stroke-opacity=".28"/></svg>`;
+}
+
 // ---------------- Ask Argus: a focused scan from a request in plain words ----------------
-const ASK_EXAMPLES = ['Only check typos and spelling', 'Find single words left alone on the last line', 'Check the spacing in the text', 'Are all the images sharp?', 'Just contrast and small text'];
+// One conversation per place it lives: Home, Websites, Design files and the Ask Argus screen.
+const ASK_EXAMPLES = {
+  home: ['Only check typos and spelling', 'Find single words left alone on the last line', 'Check the spacing in the text', 'Are all the images sharp?', 'Just contrast and small text'],
+  web: ['Only typos and spelling on my site', 'Are any headings ending with one word?', 'Check text spacing and long lines', 'Are buttons big enough on phones?', 'Find broken images and links'],
+  files: ['Check this deck for typos', 'Is any text too small or too light?', 'Are the images sharp enough to print?', 'Is anything too close to the edge?', 'Check spacing and alignment'],
+  argus: ['Only check typos and spelling', 'Find single words left alone on the last line', 'Check the spacing in the text', 'Are all the images sharp?', 'Is anything too close to the edge?', 'Just contrast and small text', 'Check headings and hierarchy', 'Are icons lined up?']
+};
+const ASK_INTRO = {
+  home: 'Say what you want checked, and Argus looks only for that.',
+  web: 'Attach a link and say what to look for on the site.',
+  files: 'Attach images or PDFs and say what to look for.',
+  argus: 'Attach a link or files, say what you want checked, and Argus looks only for that.'
+};
+const chatOf = ctx => (S.chats = S.chats || {})[ctx] || (S.chats[ctx] = { messages: [], plan: null, busy: false, att: { url: '', files: [] }, linkOpen: false, menu: false });
+const fileName = p => String(p).split(/[\\/]/).pop();
 function planChips(p) {
   const auto = p.kinds.map(k => `<span class="tag"><span class="dot" style="background:${COLORS[catOf(k)]}"></span>${esc(kindLabel(k))}</span>`).join('');
   const ai = p.ai.map(a => `<span class="tag aitag">${svg('review', 12)} ${esc(a)}</span>`).join('');
   return `${auto ? `<div class="plangroup"><span class="lbl">Automatic checks</span><div class="chips">${auto}</div></div>` : ''}${ai ? `<div class="plangroup"><span class="lbl">The AI will look for</span><div class="chips">${ai}</div></div>` : ''}`;
 }
-function askCard() {
-  const c = S.chat || (S.chat = { messages: [], plan: null, busy: false });
+function attChips(c, sent) {
+  const a = sent || c.att;
+  const out = [];
+  if (a.url) out.push(`<span class="attchip">${svg('link', 14)}<span>${esc(a.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48))}</span>${sent ? '' : '<button type="button" data-act="askUnattach" data-what="url" aria-label="Remove the link">' + svg('x', 12) + '</button>'}</span>`);
+  (a.files || []).slice(0, 6).forEach((f, i) => out.push(`<span class="attchip">${svg(/\.(zip|html?)$/i.test(f) ? 'web' : 'files', 14)}<span>${esc(fileName(f).slice(0, 36))}</span>${sent ? '' : `<button type="button" data-act="askUnattach" data-what="file" data-i="${i}" aria-label="Remove ${esc(fileName(f))}">${svg('x', 12)}</button>`}</span>`));
+  if ((a.files || []).length > 6) out.push(`<span class="attchip">+${a.files.length - 6} more</span>`);
+  return out.join('');
+}
+function askCard(ctx, opts = {}) {
+  const c = chatOf(ctx);
   const p = c.plan, ready = p && (p.kinds.length || p.ai.length), run = S.running;
+  const lastAtt = [...c.messages].reverse().find(m => m.role === 'user' && m.att && (m.att.url || m.att.files.length));
+  const target = ctx === 'web' ? 'website' : ctx === 'files' ? 'files' : p ? p.target : 'either';
+  const mark = `<span class="who">${featureLogo('argus', 24, 'w' + ctx)}</span>`;
   const thread = c.messages.map((m, i) => m.role === 'user'
-    ? `<div class="bubble me">${esc(m.text)}</div>`
-    : `<div class="bubble argus"><span class="who">${'<svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#0a64f0"/><circle cx="58" cy="42" r="9.5" fill="none" stroke="#fff" stroke-width="5"/><circle cx="58" cy="42" r="3.8" fill="#fff"/><g fill="#fff" opacity=".5"><circle cx="26" cy="26" r="3.6"/><circle cx="42" cy="26" r="3.6"/><circle cx="26" cy="42" r="3.6"/><circle cx="26" cy="58" r="3.6"/><circle cx="42" cy="58" r="3.6"/><circle cx="58" cy="74" r="3.6"/><circle cx="74" cy="58" r="3.6"/></g></svg>'}</span><span>${esc(m.text)}${m.note ? `<span class="lbl" style="display:block;margin-top:6px">${esc(m.note)}</span>` : ''}${i === c.messages.length - 1 && ready ? planChips(p) : ''}</span></div>`).join('');
-  return `<section class="card askcard" id="ask">
-    <div style="display:flex;align-items:flex-start;gap:14px">
-      <span class="choice-ico" style="background:#0a64f01a;color:#0a64f0;width:44px;height:44px;border-radius:14px">${svg('chat', 22)}</span>
-      <div style="flex:1;min-width:0"><h2 class="disp" style="margin:0;font-size:22px">Ask Argus</h2><p class="mut" style="margin:4px 0 0">Say what you want checked, and Argus looks only for that.</p></div>
-      ${c.messages.length ? '<button type="button" class="linkbtn" data-act="askReset">Start over</button>' : ''}
-    </div>
-    ${thread ? `<div class="thread" id="thread">${thread}${c.busy ? '<div class="bubble argus"><span class="spin"></span><span class="mut">Working out what to check…</span></div>' : ''}</div>` : ''}
-    ${ready ? `<div class="asktarget">
-      ${p.target !== 'files' ? `<form class="urlform" id="askurl" style="margin:0;flex:1 1 320px"><label for="aurl" class="sr">Website address</label>${svg('link')}<input id="aurl" type="text" inputmode="url" placeholder="https://example.com" value="${esc(p.url || '')}" spellcheck="false" ${run ? 'disabled' : ''}><button class="btn" type="submit" ${run ? 'disabled' : ''}>Scan website ${svg('arrow', 18)}</button></form>` : ''}
-      ${p.target !== 'website' ? `<button type="button" class="${p.target === 'files' ? 'btn' : 'ghost'}" data-act="pickFiles" data-kind="design" data-focus="1" ${run ? 'disabled' : ''}>${svg('up', 18)}Choose images or PDFs</button>` : ''}
-    </div>` : ''}
+    ? `<div class="bubble me">${m.att && (m.att.url || m.att.files.length) ? `<span class="chips" style="margin-bottom:6px">${attChips(c, m.att)}</span>` : ''}${esc(m.text)}</div>`
+    : `<div class="bubble argus">${mark}<span>${esc(m.text)}${m.note ? `<span class="lbl" style="display:block;margin-top:6px">${esc(m.note)}</span>` : ''}${i === c.messages.length - 1 && ready ? planChips(p) : ''}</span></div>`).join('');
+  // what the person can start: the attached link or files first, otherwise a field to add them
+  let go = '';
+  if (ready) {
+    const att = lastAtt ? lastAtt.att : null;
+    if (att && att.url) go += `<button type="button" class="btn" data-act="askGo" data-ctx="${ctx}" data-use="url" ${run ? 'disabled' : ''}>${svg('web', 18)}Scan ${esc(att.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])} for this</button>`;
+    if (att && att.files.length) go += `<button type="button" class="btn" data-act="askGo" data-ctx="${ctx}" data-use="files" ${run ? 'disabled' : ''}>${svg('files', 18)}Check ${att.files.length === 1 ? esc(fileName(att.files[0]).slice(0, 30)) : att.files.length + ' files'} for this</button>`;
+    if (!go) {
+      if (target !== 'files') go += `<form class="urlform askurl" data-ctx="${ctx}" style="margin:0;flex:1 1 320px"><label class="sr" for="aurl-${ctx}">Website address</label>${svg('link')}<input id="aurl-${ctx}" type="text" inputmode="url" placeholder="https://example.com" value="${esc(p.url || '')}" spellcheck="false" ${run ? 'disabled' : ''}><button class="btn" type="submit" ${run ? 'disabled' : ''}>Scan website ${svg('arrow', 18)}</button></form>`;
+      if (target !== 'website') go += `<button type="button" class="${target === 'files' ? 'btn' : 'ghost'}" data-act="pickFiles" data-kind="design" data-focus="${ctx}" ${run ? 'disabled' : ''}>${svg('up', 18)}Choose images or PDFs</button>`;
+    }
+  }
+  const attNow = attChips(c);
+  return `<section class="card askcard ${opts.tall ? 'tall' : ''}" id="ask" data-ctx="${ctx}">
+    ${opts.tall ? (c.messages.length ? `<div style="display:flex;justify-content:space-between;align-items:center"><span class="lbl">Conversation</span><button type="button" class="linkbtn" data-act="askReset" data-ctx="${ctx}">Start over</button></div>` : `<div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:34px 10px 10px">${featureLogo('argus', 72, 'big' + ctx)}<h2 class="disp" style="margin:6px 0 0;font-size:26px">What should Argus look for?</h2><p class="mut" style="margin:0;max-width:460px">Attach a link or files with the + button, then say what you want checked. Argus checks only that and leaves everything else out.</p></div>`) : `<div style="display:flex;align-items:center;gap:14px">
+      ${featureLogo('argus', 44, 'h' + ctx)}
+      <div style="flex:1;min-width:0"><h2 class="disp" style="margin:0;font-size:22px">Ask Argus</h2><p class="mut" style="margin:2px 0 0">${ASK_INTRO[ctx]}</p></div>
+      ${c.messages.length ? `<button type="button" class="linkbtn" data-act="askReset" data-ctx="${ctx}">Start over</button>` : ''}
+    </div>`}
+    ${thread ? `<div class="thread" id="thread">${thread}${c.busy ? `<div class="bubble argus">${mark}<span><span class="spin"></span> <span class="mut">Working out what to check…</span></span></div>` : ''}</div>` : ''}
+    ${go ? `<div class="asktarget">${go}</div>` : ''}
     <form class="askform" id="askform">
-      <label for="askin" class="sr">What should Argus check?</label>
-      <textarea id="askin" rows="1" placeholder="${c.messages.length ? 'Add or change something, e.g. “also check the images”' : 'e.g. “Only check typos and words left alone on the last line”'}" ${c.busy ? 'disabled' : ''}></textarea>
-      <button class="btn" type="submit" aria-label="Send" ${c.busy ? 'disabled' : ''}>${svg('send', 18)}</button>
+      <div class="askattach">
+        <button type="button" class="attbtn" data-act="askMenu" data-ctx="${ctx}" aria-label="Attach a link or files" aria-expanded="${!!c.menu}" title="Attach a link or files">${svg('plus', 18)}</button>
+        ${c.menu ? `<div class="attmenu" role="menu">
+          ${ctx !== 'files' ? `<button type="button" role="menuitem" data-act="askLink" data-ctx="${ctx}">${svg('link', 16)}A link to a website</button>` : ''}
+          ${ctx !== 'web' ? `<button type="button" role="menuitem" data-act="askFiles" data-ctx="${ctx}" data-kind="design">${svg('files', 16)}Images or PDFs</button>` : ''}
+          ${ctx !== 'files' ? `<button type="button" role="menuitem" data-act="askFiles" data-ctx="${ctx}" data-kind="web">${svg('folder', 16)}Website files (.zip, .html)</button>` : ''}
+        </div>` : ''}
+      </div>
+      <div class="askmain">
+        ${attNow ? `<div class="chips">${attNow}</div>` : ''}
+        ${c.linkOpen ? `<div class="linkrow"><label class="sr" for="asklink">Link</label><input id="asklink" type="text" inputmode="url" placeholder="Paste a link, e.g. example.com" spellcheck="false"><button type="button" class="pill sm" data-act="askLinkAdd" data-ctx="${ctx}">Add link</button></div>` : ''}
+        <label for="askin" class="sr">What should Argus check?</label>
+        <textarea id="askin" rows="1" placeholder="${c.messages.length ? 'Add or change something, e.g. “also check the images”' : ctx === 'files' ? 'e.g. “Check this deck for typos and lone words”' : ctx === 'web' ? 'e.g. “Only typos and spelling on this site”' : 'e.g. “Only check typos and words left alone on the last line”'}" ${c.busy ? 'disabled' : ''}></textarea>
+      </div>
+      <button class="btn sendbtn" type="submit" aria-label="Send" ${c.busy ? 'disabled' : ''}>${svg('send', 18)}</button>
     </form>
-    ${c.messages.length ? '' : `<div class="chips">${ASK_EXAMPLES.map(x => `<button type="button" class="pill sm" data-act="askExample" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}
+    ${c.messages.length ? '' : `<div class="chips">${ASK_EXAMPLES[ctx].slice(0, opts.tall ? 8 : 5).map(x => `<button type="button" class="pill sm" data-act="askExample" data-ctx="${ctx}" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}
   </section>`;
 }
-async function askSend(text) {
-  const c = S.chat;
+async function askSend(ctx, text) {
+  const c = chatOf(ctx);
   text = String(text || '').trim();
-  if (!text || c.busy) return;
-  c.messages.push({ role: 'user', text }); c.busy = true; renderAsk();
+  const att = { url: c.att.url, files: c.att.files.slice() };
+  if ((!text && !att.url && !att.files.length) || c.busy) return;
+  if (!text) text = 'Check this';
+  c.messages.push({ role: 'user', text, att }); c.busy = true; c.att = { url: '', files: [] }; c.linkOpen = false; c.menu = false; renderAsk();
+  // the planner reads attachments as words, so a link means a website and files mean design files
+  const words = m => m.text + (m.att && m.att.url ? `\n[Attached a link: ${m.att.url}]` : '') + (m.att && m.att.files.length ? `\n[Attached ${m.att.files.some(f => /\.(zip|html?)$/i.test(f)) ? 'website files' : 'images or PDFs'}: ${m.att.files.map(fileName).join(', ')}]` : '');
+  const ctxNote = ctx === 'web' ? '\n[Checking a website]' : ctx === 'files' ? '\n[Checking images or PDFs]' : '';
   try {
-    const r = await window.ds.focus.plan(c.messages.map(m => ({ role: m.role, text: m.text })));
+    const r = await window.ds.focus.plan(c.messages.map((m, i) => ({ role: m.role, text: m.role === 'user' ? words(m) + (i === 0 ? ctxNote : '') : m.text })));
     c.plan = r.plan; c.messages.push({ role: 'argus', text: r.reply, note: r.note || '' });
   } catch (e) { c.messages.push({ role: 'argus', text: 'Something went wrong: ' + (e.message || e) }); }
   c.busy = false; renderAsk();
@@ -299,32 +399,35 @@ async function askSend(text) {
 }
 function renderAsk() {
   const box = $('#ask'); if (!box) return;
-  box.outerHTML = askCard();
+  const ctx = box.dataset.ctx, tall = box.classList.contains('tall');
+  box.outerHTML = askCard(ctx, { tall });
   wireAsk();
   const t = $('#thread'); if (t) t.scrollTop = t.scrollHeight;
 }
 function wireAsk() {
   const f = $('#askform'); if (!f) return;
+  const ctx = $('#ask').dataset.ctx, c = chatOf(ctx);
   const inp = $('#askin');
   const grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(140, inp.scrollHeight) + 'px'; };
   inp.addEventListener('input', grow);
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); askSend(inp.value); } });
-  f.addEventListener('submit', e => { e.preventDefault(); askSend(inp.value); });
-  const u = $('#askurl');
-  if (u) u.addEventListener('submit', e => { e.preventDefault(); startScan({ url: $('#aurl').value.trim(), focus: S.chat.plan }); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); askSend(ctx, inp.value); } });
+  f.addEventListener('submit', e => { e.preventDefault(); askSend(ctx, inp.value); });
+  const link = $('#asklink');
+  if (link) { link.focus(); link.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); actions.askLinkAdd({ dataset: { ctx } }); } else if (e.key === 'Escape') { c.linkOpen = false; renderAsk(); } }); }
+  for (const u of document.querySelectorAll('.askurl')) u.addEventListener('submit', e => { e.preventDefault(); startScan({ url: u.querySelector('input').value.trim(), focus: c.plan }); });
+  // files dropped on the chat are attached, ready to ask about
   const box = $('#ask');
-  ['dragenter', 'dragover'].forEach(t => box.addEventListener(t, e => { if (S.chat.plan) { e.preventDefault(); box.classList.add('over'); } }));
+  ['dragenter', 'dragover'].forEach(t => box.addEventListener(t, e => { e.preventDefault(); box.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(t => box.addEventListener(t, () => box.classList.remove('over')));
   box.addEventListener('drop', e => {
-    if (!S.chat.plan || S.running) return;
     e.preventDefault();
     const paths = [...e.dataTransfer.files].map(x => window.ds.local.pathFor(x)).filter(Boolean);
-    if (paths.length) importAndScan(paths, S.chat.plan);
+    if (paths.length) { c.att.files = c.att.files.concat(paths).slice(0, 300); renderAsk(); }
   });
 }
 function updateDash() {
   const box = $('#dashrun');
-  if (!box) return renderDashboard();
+  if (!box) return render();
   $('#drmsg').textContent = S.status || 'Starting…';
   $('#drpct').textContent = (S.pct || 0) + '%';
   $('#drbar').style.width = (S.pct || 0) + '%';
@@ -348,7 +451,7 @@ function renderFiles() {
   view.innerHTML = header('Design files', 'Check social posts, banners, posters, slides and PDFs for design mistakes before they go out.', providerPill()) + `
   <div class="row">
     <section class="card hero">
-      <div class="eyebrow">New check</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">${featureLogo('files', 40, 'hf')}<div class="eyebrow">Design file check</div></div>
       <h2 class="disp">Find the mistakes in any image or PDF</h2>
       <p class="mut" style="margin:0 0 24px;font-size:16px;max-width:560px">Drop your files and every image and PDF page is marked with what's wrong: contrast, tiny text, cramped edges, low resolution, overlaps and more.</p>
       <div class="drop drop-lg" id="drop">
@@ -368,9 +471,34 @@ function renderFiles() {
       <p class="lbl" style="margin:auto 0 0">TIFF, HEIC, PSD, Figma and Sketch files: export them as PNG, JPEG or PDF first.</p>
     </section>
   </div>
+  ${askCard('files')}
   ${recentList(fileScans, 'Recent design file checks', 'Files', 'Pages', 'No design files checked yet.')}`;
   wireDrop();
+  wireAsk();
   const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
+}
+
+// ---------------- Ask Argus on its own screen ----------------
+function renderArgus() {
+  const focused = S.scans.filter(x => x.focus);
+  const run = S.running;
+  view.innerHTML = header('Ask Argus', 'Attach a link or files, say what you want checked, and Argus looks only for that.', providerPill()) + `
+  ${run ? `<section class="card dashrun" id="dashrun"><span class="spin"></span><span style="flex:1;min-width:0"><b style="display:block" id="drmsg">${esc(S.status || 'Starting…')}</b><span class="pbar" style="display:block;margin-top:10px"><i id="drbar" style="width:${S.pct || 0}%"></i></span></span><span class="disp ppct" id="drpct">${S.pct || 0}%</span><button class="pill sm" data-act="nav" data-to="${run.kind === 'files' ? 'files' : 'web'}">See details</button></section>` : ''}
+  <div class="row">
+    <div style="flex:2 1 560px;min-width:0;display:flex">${askCard('argus', { tall: true })}</div>
+    <aside style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:22px">
+      <section class="card" style="display:flex;flex-direction:column;gap:14px">
+        <h2 class="h">What you can ask for</h2>
+        ${[['Text', '#E5484D', 'Typos and spelling, lone words at the end of a line, capitalisation, text too small or too light'], ['Spacing and layout', '#C76B00', 'Uneven spacing, alignment, things too close to the edge, overlaps, text cut off'], ['Images', '#0A64F0', 'Blurry or stretched images, low resolution, missing alt text, broken images'], ['Touch and links', '#7C4DFF', 'Buttons too small for a finger, broken links'], ['Icons', '#0F9488', 'Icons off-centre, out of line or a different size from the rest']].map(([t, c, d]) => `<div style="display:flex;gap:12px"><span class="dot" style="background:${c};margin-top:7px"></span><span><b style="display:block;font-size:14px">${t}</b><span class="mut" style="font-size:13px">${d}</span></span></div>`).join('')}
+        <p class="lbl" style="margin:0">With an AI key, Argus can also look for almost anything you describe. Without one, it uses the automatic checks.</p>
+      </section>
+      <section class="card" style="display:flex;flex-direction:column;gap:10px">
+        <h2 class="h" style="margin-bottom:6px">Recent focused scans</h2>
+        ${focused.length ? focused.slice(0, 6).map(miniRow).join('') : '<p class="mut" style="margin:0">Focused scans you run will show up here.</p>'}
+      </section>
+    </aside>
+  </div>`;
+  wireAsk();
 }
 // Scan progress: a bar with the percentage, and the step-by-step log folded away under "Details".
 function progressBlock() {
@@ -389,7 +517,7 @@ function progressBlock() {
 }
 // Update the progress block in place, so the bar moves smoothly and the open log keeps its scroll position.
 function updateProgress() {
-  if (S.screen === 'home') return updateDash();
+  if (S.screen === 'home' || S.screen === 'argus') return updateDash();
   if (S.screen !== 'web' && S.screen !== 'files') return;
   const box = $('#scanprog');
   if (!box) return render();
@@ -408,7 +536,7 @@ function lastCard(x) {
   const sm = x.summary;
   const max = Math.max(1, ...Object.values(sm.categories));
   return `<div style="display:flex;justify-content:space-between;align-items:center"><h2 class="h">Last scan</h2><span class="tag">${esc(siteName(x))}</span></div>
-  <div style="display:flex;align-items:flex-end;gap:14px"><span class="disp" style="font-size:78px;line-height:.9;color:#0a64f0">${sm.overall}</span><span class="mut" style="padding-bottom:8px">design score<br>${plural(sm.open, 'open mistake')} on ${plural(x.pages, 'page')}</span></div>
+  <div style="display:flex;align-items:flex-end;gap:14px"><span class="disp" style="font-size:78px;line-height:.9;color:var(--tint, #0a64f0)">${sm.overall}</span><span class="mut" style="padding-bottom:8px">design score<br>${plural(sm.open, 'open mistake')} on ${plural(x.pages, 'page')}</span></div>
   ${Object.entries(S.info.categories).map(([c, n]) => `<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${COLORS[c]}"></span>${esc(n)}</span><b>${sm.categories[c] || 0}</b></div><div class="bar"><i style="width:${(sm.categories[c] || 0) / max * 100}%;background:${COLORS[c]}"></i></div></div>`).join('')}
   <button class="ghost" style="margin-top:auto" data-act="openScan" data-site="${esc(x.site)}" data-id="${esc(x.id)}">${svg('scan', 18)}Open results</button>`;
 }
@@ -455,7 +583,7 @@ async function openScan(site, id, opts = {}) {
   S.current = { site, id }; S.data = d;
   S.page = d.scan.pages[0] ? d.scan.pages[0].path : null;
   S.device = d.scan.devices.includes('desktop') ? 'desktop' : d.scan.devices[0];
-  S.selected = null; S.cat = null; S.filter = 'open'; S.previews = {}; S.fkind = null; S.fsrc = null; S.fq = ''; S.sort = 'position';
+  S.selected = null; S.cat = null; S.filter = 'open'; S.previews = {}; S.fkind = null; S.fsrc = null; S.fq = ''; S.sort = 'position'; S.scope = 'page';
   if (d.scan.kind === 'files') S.mode = 'shot';
   S.reviewPage = S.page;
   go(opts.screen || 'scan', { travel: opts.travel });
@@ -475,6 +603,28 @@ function filtered(base) {
     && (!S.fkind || i.kind === S.fkind)
     && (!S.fsrc || (S.fsrc === 'ai' ? !!i.ai : !i.ai))
     && (!q || [i.title, kindLabel(i.kind), i.detail, i.text, i.where, i.advice].concat(Object.values(i.perDevice || {}).map(d => d && d.detail)).some(t => t && String(t).toLowerCase().includes(q))));
+}
+// every page's mistakes at the current screen size
+function allIssues() { return S.data.issues.filter(i => i.devices.includes(S.device) || i.devices.includes('all')); }
+// All pages: mistakes grouped under the page they're on; click a page or a mistake to go there
+function renderAllPages(base) {
+  const list = filtered(base);
+  const pages = S.data.scan.pages;
+  const groups = pages.map((p, idx) => ({ p, idx, items: list.filter(i => i.page === p.path) })).filter(g => g.items.length);
+  if ($('#mcount')) $('#mcount').textContent = `${plural(list.length, 'mistake')} on ${plural(groups.length, 'page')}`;
+  const isFile = S.data.scan.kind === 'files';
+  $('#issues').innerHTML = groups.length ? groups.map(g => {
+    const cats = {}; g.items.forEach(i => { const c = catOf(i.kind); cats[c] = (cats[c] || 0) + 1; });
+    const here = g.p.path === S.page;
+    return `<div class="pgroup ${here ? 'here' : ''}">
+      <button type="button" class="pghead" data-act="gotoPage" data-path="${esc(g.p.path)}">
+        <span class="pgnum">${g.idx + 1}</span>
+        <span style="min-width:0;flex:1;text-align:left"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(isFile ? g.p.title : (g.p.title || g.p.path))}</b><span class="lbl">${isFile ? '' : esc(g.p.path) + ' · '}${Object.entries(cats).map(([c, n]) => `<span class="dot" style="background:${COLORS[c]};margin:0 3px 0 6px"></span>${n}`).join('')}</span></span>
+        <span class="tag">${g.items.length}</span>${here ? '<span class="lbl">showing</span>' : ''}${svg('right', 16)}
+      </button>
+      <div class="pgitems">${g.items.slice(0, 8).map(i => `<button type="button" class="pgitem" data-act="gotoIssue" data-path="${esc(g.p.path)}" data-key="${i.key}"><span class="dot" style="background:${COLORS[catOf(i.kind)]}"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.title || (isFile && FILE_LABELS[i.kind]) || kindLabel(i.kind))}${i.text ? ' · “' + esc(i.text.slice(0, 40)) + '”' : ''}</span>${i.ai ? svg('review', 12) : ''}</button>`).join('')}${g.items.length > 8 ? `<button type="button" class="pgitem more" data-act="gotoPage" data-path="${esc(g.p.path)}">+ ${g.items.length - 8} more on this page</button>` : ''}</div>
+    </div>`;
+  }).join('') : `<div class="empty">${filtersOn() ? 'No mistakes match these filters on any page. <button type="button" class="linkbtn" data-act="resetFilters">Reset filters</button>' : S.filter === 'open' ? 'No open mistakes on any page at this screen size.' : 'Nothing in this list.'}</div>`;
 }
 function visibleIssues() {
   const list = filtered(pageIssues()).filter(i => S.filter === 'all' || i.status === S.filter);
@@ -512,7 +662,8 @@ function renderScan() {
     <section class="card" style="flex:1 1 420px;padding:22px;display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
         <h2 class="h">Mistakes <span class="lbl" id="mcount" style="font-size:13px"></span></h2>
-        <button type="button" class="linkbtn" data-act="resetFilters" id="freset" hidden>Reset filters</button>
+        <div style="display:flex;align-items:center;gap:12px"><button type="button" class="linkbtn" data-act="resetFilters" id="freset" hidden>Reset filters</button>
+        <div class="seg" role="group" aria-label="Show mistakes for"><button type="button" class="pill sm ${S.scope !== 'all' ? 'on' : ''}" data-act="scope" data-scope="page" aria-pressed="${S.scope !== 'all'}">This page</button><button type="button" class="pill sm ${S.scope === 'all' ? 'on' : ''}" data-act="scope" data-scope="all" aria-pressed="${S.scope === 'all'}">All ${isFile ? 'pages' : 'pages'}</button></div></div>
       </div>
       <div id="filters" style="display:flex;flex-wrap:wrap;gap:6px"></div>
       <div class="frow">
@@ -559,8 +710,13 @@ function renderScanParts() {
   // page navigation
   const pages = S.data.scan.pages, idx = Math.max(0, pages.findIndex(p => p.path === S.page));
   if ($('#pcount')) { $('#pcount').textContent = `${idx + 1} of ${pages.length}`; $('#pprev').disabled = idx <= 0; $('#pnext').disabled = idx >= pages.length - 1; }
-  // group and type lists, with counts on this page
-  const base = pageIssues().filter(i => S.filter === 'all' || i.status === S.filter);
+  // the page list shows how many open mistakes each page has (at this screen size)
+  const openOn = path => S.data.issues.filter(i => i.page === path && i.status === 'open' && (i.devices.includes(S.device) || i.devices.includes('all'))).length;
+  const psel = $('#pagesel');
+  if (psel) [...psel.options].forEach(o => { const pg = pages.find(x => x.path === o.value); if (!pg) return; const n = openOn(pg.path); const name = S.data.scan.kind === 'files' ? pg.title : (pg.title ? pg.title.slice(0, 50) + ' · ' : '') + pg.path; o.textContent = `${name}  ·  ${n ? n + ' open' : 'no open mistakes'}`; });
+  // group and type lists, with counts (this page, or every page)
+  const scopeBase = S.scope === 'all' ? allIssues() : pageIssues();
+  const base = scopeBase.filter(i => S.filter === 'all' || i.status === S.filter);
   if ($('#fcat')) {
     $('#fcat').innerHTML = `<option value="">All groups</option>` + Object.entries(S.info.categories).map(([c, n]) => `<option value="${c}" ${S.cat === c ? 'selected' : ''}>${esc(n)} (${base.filter(i => catOf(i.kind) === c).length})</option>`).join('');
     const kinds = [...new Set(base.filter(i => !S.cat || catOf(i.kind) === S.cat).map(i => i.kind))].sort((a, b) => kindLabel(a).localeCompare(kindLabel(b)));
@@ -572,11 +728,12 @@ function renderScanParts() {
   const cards = [`<button class="card score ${!S.cat ? 'on' : ''}" data-act="cat" data-cat=""><span class="lbl" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#0a64f0"></span>Overall</span><span class="disp num" style="color:#0a64f0">${sm.overall}</span><span class="lbl">design score · page ${sm.pageScores[S.page] != null ? sm.pageScores[S.page] : '–'}</span></button>`]
     .concat(Object.entries(cats).map(([c, n]) => `<button class="card score ${S.cat === c ? 'on' : ''}" data-act="cat" data-cat="${c}"><span class="lbl" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${COLORS[c]}"></span>${esc(n)}</span><span class="disp num">${sm.categories[c] || 0}</span><span class="lbl">${S.data.scan.kind === 'files' ? 'open in these files' : 'open on the whole site'}</span></button>`));
   $('#scores').innerHTML = cards.join('');
-  const all = filtered(pageIssues());
+  const all = filtered(scopeBase);
   const n = st => all.filter(i => st === 'all' || i.status === st).length;
   $('#filters').innerHTML = ['open', 'resolved', 'ignored', 'all'].map(f => `<button class="pill sm ${S.filter === f ? 'on' : ''}" data-act="filter" data-f="${f}" aria-pressed="${S.filter === f}">${f[0].toUpperCase() + f.slice(1)} ${n(f)}</button>`).join('');
   const list = visibleIssues();
   if ($('#mcount')) $('#mcount').textContent = filtersOn() ? `${list.length} of ${pageIssues().filter(i => S.filter === 'all' || i.status === S.filter).length} shown` : '';
+  if (S.scope === 'all') return renderAllPages(base);
   const page = currentPage();
   const errs = (S.data.scan.errors || []).filter(e => page && (e.url === page.url || e.url === page.finalUrl) && (e.device === S.device || e.device === 'all'));
   const errBox = errs.length ? `<div class="err" style="font-size:13px"><b>${S.data.scan.kind === 'files' ? "This file wasn't fully checked." : `This page wasn't fully checked at ${esc(S.info.devices[S.device] ? S.info.devices[S.device].label : S.device)}.`}</b><br>${errs.slice(0, 3).map(e => esc(e.error)).join('<br>')}</div>` : '';
@@ -1047,9 +1204,30 @@ const actions = {
     if (!set.size) return toast('Keep at least one screen size.', true);
     saveSettings({ devices: Object.keys(S.info.devices).filter(k => set.has(k)) }).then(render);
   },
-  pickFiles: async el => { const paths = await window.ds.local.pick(el && el.dataset.kind); if (paths && paths.length) importAndScan(paths, el && el.dataset.focus === '1' && S.chat ? S.chat.plan : null); },
-  askExample: el => askSend(el.dataset.q),
-  askReset: () => { S.chat = { messages: [], plan: null, busy: false }; renderAsk(); const i = $('#askin'); if (i) i.focus(); },
+  pickFiles: async el => { const paths = await window.ds.local.pick(el && el.dataset.kind); if (paths && paths.length) importAndScan(paths, el && el.dataset.focus ? chatOf(el.dataset.focus).plan : null); },
+  askExample: el => askSend(el.dataset.ctx, el.dataset.q),
+  askReset: el => { S.chats[el.dataset.ctx] = null; renderAsk(); const i = $('#askin'); if (i) i.focus(); },
+  askMenu: el => { const c = chatOf(el.dataset.ctx); c.menu = !c.menu; renderAsk(); },
+  askLink: el => { const c = chatOf(el.dataset.ctx); c.menu = false; c.linkOpen = true; renderAsk(); },
+  askLinkAdd: el => {
+    const c = chatOf(el.dataset.ctx), v = ($('#asklink') ? $('#asklink').value : '').trim();
+    if (!v) return;
+    if (!/^[a-z]+:\/\//i.test(v) && !/^[\w-]+(\.[\w-]+)+/.test(v)) return toast('That doesn’t look like a link.', true);
+    c.att.url = /^https?:\/\//i.test(v) ? v : 'https://' + v; c.linkOpen = false; renderAsk(); const i = $('#askin'); if (i) i.focus();
+  },
+  askFiles: async el => {
+    const c = chatOf(el.dataset.ctx); c.menu = false;
+    const paths = await window.ds.local.pick(el.dataset.kind);
+    if (paths && paths.length) c.att.files = c.att.files.concat(paths).slice(0, 300);
+    renderAsk(); const i = $('#askin'); if (i) i.focus();
+  },
+  askUnattach: el => { const c = chatOf($('#ask').dataset.ctx); if (el.dataset.what === 'url') c.att.url = ''; else c.att.files.splice(+el.dataset.i, 1); renderAsk(); },
+  askGo: el => {
+    const c = chatOf(el.dataset.ctx);
+    const m = [...c.messages].reverse().find(x => x.role === 'user' && x.att && (x.att.url || x.att.files.length));
+    if (!m || !c.plan) return;
+    if (el.dataset.use === 'url') startScan({ url: m.att.url, focus: c.plan }); else importAndScan(m.att.files, c.plan);
+  },
   toggleFileAI: () => { saveSettings({ aiFileCheck: !(S.settings.aiFileCheck !== false) }).then(() => render()); },
   back: () => travel(-1),
   forward: () => travel(1),
@@ -1065,6 +1243,14 @@ const actions = {
   device: el => { S.device = el.dataset.dev; S.selected = null; S.previews = {}; renderScan(); },
   mode: el => { S.mode = el.dataset.mode; S.previews = {}; renderScan(); },
   reloadLive: () => { if (wv) { S.previews = {}; wv.reload(); renderScanParts(); } else setupViewer(); },
+  scope: el => { S.scope = el.dataset.scope; S.selected = null; $$('[data-act=scope]').forEach(b => { const on = b.dataset.scope === S.scope; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); renderScanParts(); },
+  gotoPage: el => { S.scope = 'page'; $$('[data-act=scope]').forEach(b => { const on = b.dataset.scope === 'page'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); showPage(el.dataset.path); },
+  gotoIssue: el => {
+    S.scope = 'page'; $$('[data-act=scope]').forEach(b => { const on = b.dataset.scope === 'page'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    showPage(el.dataset.path);
+    S.selected = el.dataset.key; renderScanParts();
+    setTimeout(() => { focusMark(S.selected); const card = document.querySelector(`.issue[data-key="${el.dataset.key}"]`); if (card) card.scrollIntoView({ block: 'nearest' }); }, 350);
+  },
   pageStep: el => {
     const pages = S.data.scan.pages, i = pages.findIndex(p => p.path === S.page) + (+el.dataset.step);
     if (i >= 0 && i < pages.length) showPage(pages[i].path);

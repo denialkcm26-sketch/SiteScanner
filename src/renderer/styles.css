@@ -210,6 +210,24 @@ label.lbl { display: block; margin-bottom: 6px; }
 .hbtn:hover:not(:disabled) { color: #0a64f0; border-color: #c7ccd4; }
 .hbtn:disabled { opacity: .35; cursor: default; }
 
+/* ---------- feature tints: Websites = Lagoon (teal), Design files = Moss (green), Ask Argus = Argus blue ----------
+   Each tint's button colour keeps white text above 4.5:1. */
+#view[data-tint="web"], [data-tint="web"] { --tint: #0b7896; --tint-hi: #12a0c2; --tint-soft: #e2f5f9; --tint-line: #9fd9e6; --tint-ink: #075a70; }
+#view[data-tint="files"], [data-tint="files"] { --tint: #2e7d1e; --tint-hi: #49a62f; --tint-soft: #e8f5e1; --tint-line: #b4dea0; --tint-ink: #215c15; }
+#view[data-tint="argus"], [data-tint="argus"] { --tint: #0a64f0; --tint-hi: #3b86ff; --tint-soft: #e7f0ff; --tint-line: #b3cdfb; --tint-ink: #0a4fc0; }
+#view[data-tint] .btn, [data-tint] .btn { background: linear-gradient(180deg, var(--tint-hi), var(--tint)); box-shadow: 0 8px 22px color-mix(in srgb, var(--tint) 30%, transparent), inset 0 1px 0 rgba(255,255,255,.25); }
+#view[data-tint] .btn:hover, [data-tint] .btn:hover { background: var(--tint); }
+#view[data-tint] .hero, .choice[data-tint] { background: linear-gradient(165deg, var(--tint-soft) 0%, rgba(255,255,255,.96) 46%); }
+#view[data-tint] .hero .eyebrow, .choice[data-tint] .eyebrow { color: var(--tint-ink); }
+#view[data-tint] .drop { border-color: var(--tint-line); }
+#view[data-tint] .drop .up { color: var(--tint); }
+#view[data-tint] .pbar { background: color-mix(in srgb, var(--tint) 14%, transparent); }
+#view[data-tint] .pbar i { background: linear-gradient(90deg, var(--tint), var(--tint-hi)); }
+#view[data-tint] .ppct { color: var(--tint); }
+#view[data-tint] .urlform:focus-within, #view[data-tint] .askform:focus-within { border-color: var(--tint); }
+#view[data-tint] .linkbtn, #view[data-tint] a { color: var(--tint-ink); }
+.flogo { display: block; flex: none; filter: drop-shadow(0 6px 14px rgba(10,30,60,.18)); }
+
 /* Ask Argus: focused scans from a request in plain words */
 .askcard { display: flex; flex-direction: column; gap: 16px; }
 .askcard.over { outline: 2px dashed #0a64f0; outline-offset: -6px; }
@@ -222,10 +240,36 @@ label.lbl { display: block; margin-bottom: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag.aitag { background: #7c4dff14; color: #5b34d6; height: auto; min-height: 26px; padding: 4px 10px; white-space: normal; line-height: 1.35; }
 .asktarget { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.askform { display: flex; gap: 10px; align-items: flex-end; padding: 6px 6px 6px 18px; border-radius: 24px; background: #f6f7f9; border: 1px solid #e3e6eb; }
+.askform { display: flex; gap: 10px; align-items: flex-end; padding: 6px 6px 6px 6px; border-radius: 24px; background: #f6f7f9; border: 1px solid #e3e6eb; }
 .askform:focus-within { border-color: #0a64f0; }
 .askform textarea { flex: 1; min-width: 0; border: 0; background: transparent; resize: none; font: 500 15px/1.5 Inter, sans-serif; color: inherit; padding: 9px 0; outline: 0; max-height: 140px; }
 .askform .btn { width: 44px; height: 44px; padding: 0; flex: none; }
+.askmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.askattach { position: relative; flex: none; }
+.attbtn { width: 36px; height: 36px; margin: 4px 0; border-radius: 50%; border: 1px solid #e3e6eb; background: #fff; color: #2a2e35; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.attbtn:hover, .attbtn[aria-expanded="true"] { color: #0a64f0; border-color: #b3cdfb; }
+.attmenu { position: absolute; bottom: 46px; left: 0; z-index: 20; min-width: 240px; padding: 6px; border-radius: 16px; background: #fff; border: 1px solid #e3e6eb; box-shadow: 0 16px 40px rgba(20,30,50,.16); display: flex; flex-direction: column; }
+.attmenu button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 10px; background: none; text-align: left; font: 500 14px Inter, sans-serif; color: #2a2e35; cursor: pointer; }
+.attmenu button:hover, .attmenu button:focus-visible { background: #f2f4f7; }
+.attchip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; border-radius: 999px; background: #fff; border: 1px solid #e3e6eb; font-size: 12px; font-weight: 500; color: #2a2e35; max-width: 100%; }
+.attchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attchip button { width: 20px; height: 20px; border-radius: 50%; border: 0; background: #eef0f3; color: #5f6670; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.bubble.me .attchip { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); color: #fff; padding-right: 10px; }
+.linkrow { display: flex; gap: 8px; align-items: center; }
+.linkrow input { flex: 1; min-width: 0; height: 34px; border-radius: 999px; border: 1px solid #e3e6eb; background: #fff; padding: 0 12px; font: 500 13px Inter, sans-serif; color: inherit; }
+.askcard.tall { flex: 1; min-height: 640px; }
+.askcard.tall .thread { flex: 1; max-height: none; min-height: 200px; }
+
+/* scan results: every page's mistakes, grouped by page */
+.pgroup { border-radius: 18px; background: #f6f7f9; border: 1px solid #eceef2; overflow: hidden; }
+.pgroup.here { border-color: color-mix(in srgb, var(--tint, #0a64f0) 45%, transparent); }
+.pghead { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; }
+.pghead:hover { background: rgba(17,19,22,.03); }
+.pgnum { width: 28px; height: 28px; border-radius: 50%; background: var(--tint, #0a64f0); color: #fff; font: 600 12px/28px Inter, sans-serif; text-align: center; flex: none; }
+.pgitems { display: flex; flex-direction: column; padding: 0 8px 8px 48px; }
+.pgitem { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 0; border-radius: 10px; background: none; text-align: left; font: 13px Inter, sans-serif; color: #2a2e35; cursor: pointer; }
+.pgitem:hover { background: #fff; }
+.pgitem.more { color: var(--tint-ink, #0a64f0); font-weight: 500; }
 
 /* home dashboard */
 .choose { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 22px; }
@@ -301,6 +345,21 @@ label.lbl { display: block; margin-bottom: 6px; }
   .bubble.argus { background: #232325; color: var(--ink2); }
   .tag.aitag { background: #7c4dff26; color: #c4b2ff; }
   .askform { background: #19191b; border-color: #2f2f32; }
+  #view[data-tint="web"] { --tint-soft: #0c2a33; --tint-line: #1d5868; --tint-ink: #6fd0e6; }
+  #view[data-tint="files"] { --tint-soft: #15290f; --tint-line: #355f27; --tint-ink: #92d878; }
+  #view[data-tint="argus"] { --tint-soft: #0f1d36; --tint-line: #23457e; --tint-ink: #8db6ff; }
+  #view[data-tint] .hero, .choice[data-tint] { background: linear-gradient(165deg, var(--tint-soft) 0%, #1c1c1e 50%); }
+  .choice[data-tint="web"] { --tint-soft: #0c2a33; --tint-ink: #6fd0e6; }
+  .choice[data-tint="files"] { --tint-soft: #15290f; --tint-ink: #92d878; }
+  .attbtn, .attchip, .linkrow input { background: #232325; border-color: #313134; color: var(--ink); }
+  .attchip button { background: #2c2c2f; color: var(--mut); }
+  .attmenu { background: #232325; border-color: #34343a; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+  .attmenu button { color: var(--ink); }
+  .attmenu button:hover { background: #2c2c2f; }
+  .pgroup { background: #222224; border-color: #2d2d30; }
+  .pghead:hover { background: rgba(255,255,255,.03); }
+  .pgitem { color: var(--ink2); }
+  .pgitem:hover { background: #2a2a2d; }
   .hbtn { background: #232325; border-color: #313134; color: var(--ink); box-shadow: none; }
   .hbtn:hover:not(:disabled) { color: #ffffff; border-color: #46464b; }
   .disclose:hover { color: #ffffff; }
