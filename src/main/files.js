@@ -156,7 +156,7 @@ class FileScan extends EventEmitter {
             scan.ai.checked++;
             store.saveScan(scan);
           } catch (e) {
-            scan.ai.note = String(e.message || e);
+            scan.ai.note = 'The AI check was skipped: ' + String(e.message || e);
             this.log(`AI design check skipped: ${scan.ai.note}`, { error: true });
             break; // a missing key or provider problem would fail the same way on every page
           }
