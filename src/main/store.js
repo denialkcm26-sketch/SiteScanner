@@ -63,7 +63,7 @@ function listScans() {
     for (const id of fs.readdirSync(dir)) {
       const s = readJSON(path.join(dir, id, 'scan.json'), null);
       if (!s) continue;
-      out.push({ site, id, url: s.url, startedAt: s.startedAt, finishedAt: s.finishedAt, pages: s.pages.length, devices: s.devices, signedIn: s.signedIn, status: s.status, summary: s.summary || null, hasReview: fs.existsSync(path.join(dir, id, 'review.json')) });
+      out.push({ site, id, url: s.url, label: s.label, kind: s.kind || 'web', startedAt: s.startedAt, finishedAt: s.finishedAt, pages: s.pages.length, devices: s.devices, signedIn: s.signedIn, status: s.status, summary: s.summary || null, hasReview: fs.existsSync(path.join(dir, id, 'review.json')) });
     }
   }
   return out.sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));

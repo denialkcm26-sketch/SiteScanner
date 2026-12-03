@@ -9,7 +9,9 @@ const DEVICES = {
   phone: {
     label: 'Phone', width: 390, height: 844, mobile: true,
     ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
-  }
+  },
+  // Images and PDF pages are checked as they are, at one size. Not offered as a screen size for websites.
+  file: { label: 'File', width: 1400, height: 1600, mobile: false, ua: null, file: true }
 };
 
 // Media queries used when a fix only applies to some screen sizes.
@@ -42,7 +44,19 @@ const KINDS = {
   'icon-art-off-centre': { label: 'Icon artwork off-centre', cat: 'icons', weight: 1 },
   'icon-text-misaligned': { label: 'Icon not level with text', cat: 'icons', weight: 1 },
   'icon-size-mismatch': { label: 'Icon size differs in its set', cat: 'icons', weight: 1 },
-  'icon-out-of-line': { label: 'Icon out of line in its set', cat: 'icons', weight: 1 }
+  'icon-out-of-line': { label: 'Icon out of line in its set', cat: 'icons', weight: 1 },
+  // images and PDFs
+  'low-res': { label: 'Low resolution', cat: 'media', weight: 2 },
+  'heavy-file': { label: 'Large file size', cat: 'media', weight: 1 },
+  'page-size': { label: 'Page size differs', cat: 'layout', weight: 1 },
+  // found by the AI visual check on images and PDFs
+  'ai-alignment': { label: 'Elements out of alignment', cat: 'layout', weight: 2 },
+  'ai-spacing': { label: 'Uneven spacing', cat: 'layout', weight: 1 },
+  'ai-hierarchy': { label: 'Unclear visual hierarchy', cat: 'text', weight: 2 },
+  'ai-typo': { label: 'Spelling or typo', cat: 'text', weight: 3 },
+  'ai-consistency': { label: 'Inconsistent style', cat: 'layout', weight: 1 },
+  'ai-image': { label: 'Image quality', cat: 'media', weight: 2 },
+  'ai-other': { label: 'Design issue', cat: 'layout', weight: 1 }
 };
 
 const CATEGORIES = {
@@ -76,7 +90,17 @@ const KIND_TERMS = {
   'icon-art-off-centre': ['icons', 'alignment', 'consistency'],
   'icon-text-misaligned': ['icons', 'alignment', 'labels'],
   'icon-size-mismatch': ['icons', 'consistent identification', '3.2.4', 'consistency'],
-  'icon-out-of-line': ['icons', 'alignment', 'grid']
+  'icon-out-of-line': ['icons', 'alignment', 'grid'],
+  'low-res': ['images', 'resolution', 'quality', 'visual'],
+  'heavy-file': ['performance', 'images', 'load'],
+  'page-size': ['consistency', 'layout', 'print'],
+  'ai-alignment': ['alignment', 'grid', 'layout', 'visual design'],
+  'ai-spacing': ['spacing', 'whitespace', 'proximity', 'layout'],
+  'ai-hierarchy': ['hierarchy', 'headings', 'emphasis', 'visual design'],
+  'ai-typo': ['language', 'readable', 'content', 'error'],
+  'ai-consistency': ['consistent', 'consistency', 'visual design', 'style'],
+  'ai-image': ['images', 'quality', 'non-text content'],
+  'ai-other': ['visual design', 'usability', 'aesthetic']
 };
 
 // Knowledge sources the app starts with. You can remove them or add your own in the app.
@@ -113,6 +137,9 @@ const DEFAULT_SETTINGS = {
   devices: ['desktop', 'ipad', 'phone'],
   fullPage: true,
   signins: [],
+  // Images and PDFs: let Claude look at each page for mistakes the automatic checks cannot see
+  aiFileCheck: true,
+  aiFilePages: 20,
   // General
   openAtLogin: false,
   notifyOnFinish: true,

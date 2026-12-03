@@ -89,7 +89,7 @@ const noScan = what => `<section class="card empty"><p class="disp" style="font-
 function renderHome() {
   const s = S.settings;
   const last = S.scans.find(x => x.summary);
-  const devs = Object.entries(S.info.devices).map(([k, d]) => `<button type="button" class="pill ${s.devices.includes(k) ? 'on' : ''}" data-act="toggleDevice" data-dev="${k}" aria-pressed="${s.devices.includes(k)}">${svg(k, 16)}${esc(d.label)} ${d.width}</button>`).join('');
+  const devs = Object.entries(S.info.devices).filter(([, d]) => !d.file).map(([k, d]) => `<button type="button" class="pill ${s.devices.includes(k) ? 'on' : ''}" data-act="toggleDevice" data-dev="${k}" aria-pressed="${s.devices.includes(k)}">${svg(k, 16)}${esc(d.label)} ${d.width}</button>`).join('');
   const run = S.running;
   view.innerHTML = header('SiteScanner', 'Scan any website or your own web files for design mistakes, and get UX advice grounded in your standards.', providerPill()) + `
   <div class="row">
@@ -104,7 +104,7 @@ function renderHome() {
       </form>
       <div class="drop" id="drop">
         <span class="up">${svg('up')}</span>
-        <span style="flex:1 1 220px;min-width:0"><span style="display:block;font-weight:600">Or scan files from your computer</span><span class="lbl">Drop a .zip of a site or .html files here. Pages, styles and images inside are checked the same way.</span></span>
+        <span style="flex:1 1 220px;min-width:0"><span style="display:block;font-weight:600">Or scan files from your computer</span><span class="lbl">Drop a website (.zip or .html), images (PNG, JPEG, WebP, GIF, SVG) or PDFs here. Images and PDF pages are checked for contrast, small text, cramped edges, low resolution and more.</span></span>
         <button type="button" class="ghost" data-act="pickFiles" ${run ? 'disabled' : ''}>Choose files</button>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px">
@@ -112,7 +112,7 @@ function renderHome() {
         <label class="pill" style="cursor:default">Crawl <input id="limit" type="number" min="1" max="500" value="${s.crawlLimit}" style="width:52px;border:0;background:transparent;font:inherit;text-align:center" aria-label="Pages to crawl"> pages</label>
         <button type="button" class="pill" data-act="nav" data-to="settings">${svg('lock', 16)}${s.signins.length ? 'Signed in: ' + esc(s.signins.slice(0, 2).join(', ')) : 'Sign in to a site'}</button>
       </div>
-      ${run ? `<div class="progress"><div style="display:flex;align-items:center;gap:10px"><span class="spin"></span><b style="flex:1">${esc(S.log[S.log.length - 1] || 'Starting…')}</b><button class="ghost danger" data-act="cancelScan">Stop</button></div><div class="log" id="log">${S.log.slice(-60).map(esc).join('<br>')}</div></div>` : ''}
+      ${run ? progressBlock() : ''}
     </section>
     <section class="card" style="flex:1 1 320px;padding:30px;display:flex;flex-direction:column;gap:18px">
       ${last ? lastCard(last) : `<h2 class="h">Last scan</h2><p class="mut">Your scans will show up here.</p>`}
@@ -137,6 +137,37 @@ function renderHome() {
   });
   const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
 }
+// Scan progress: a bar with the percentage, and the step-by-step log folded away under "Details".
+function progressBlock() {
+  const pct = S.pct || 0;
+  const msg = S.status || 'Starting…';
+  return `<div class="progress" id="scanprog">
+    <div style="display:flex;align-items:center;gap:12px">
+      <b class="pmsg" id="pmsg" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(msg)}</b>
+      <span class="disp ppct" id="ppct">${pct}%</span>
+      <button class="ghost danger" data-act="cancelScan">Stop</button>
+    </div>
+    <div class="pbar" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" id="pbar"><i style="width:${pct}%"></i></div>
+    <button type="button" class="disclose" data-act="toggleLog" aria-expanded="${!!S.showLog}" aria-controls="log">${svg('right', 14)}${S.showLog ? 'Hide details' : 'Show details'}${S.errs ? ` <span class="tag" style="margin-left:6px">${plural(S.errs, 'problem')}</span>` : ''}</button>
+    <div class="log" id="log" ${S.showLog ? '' : 'hidden'}>${S.log.slice(-80).map(esc).join('<br>')}</div>
+  </div>`;
+}
+// Update the progress block in place, so the bar moves smoothly and the open log keeps its scroll position.
+function updateProgress() {
+  if (S.screen !== 'home') return;
+  const box = $('#scanprog');
+  if (!box) return renderHome();
+  const pct = S.pct || 0;
+  $('#ppct').textContent = pct + '%';
+  $('#pmsg').textContent = S.status || 'Starting…';
+  const bar = $('#pbar'); bar.setAttribute('aria-valuenow', pct); bar.firstElementChild.style.width = pct + '%';
+  const lg = $('#log');
+  const atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 8;
+  lg.innerHTML = S.log.slice(-80).map(esc).join('<br>');
+  if (atEnd) lg.scrollTop = lg.scrollHeight;
+  const dis = box.querySelector('.disclose');
+  dis.innerHTML = `${svg('right', 14)}${S.showLog ? 'Hide details' : 'Show details'}${S.errs ? ` <span class="tag" style="margin-left:6px">${plural(S.errs, 'problem')}</span>` : ''}`;
+}
 function lastCard(x) {
   const sm = x.summary;
   const max = Math.max(1, ...Object.values(sm.categories));
@@ -149,7 +180,7 @@ function recentRow(x) {
   const sm = x.summary;
   const name = siteName(x);
   return `<button class="inner recent" data-act="openScan" data-site="${esc(x.site)}" data-id="${esc(x.id)}">
-    <span style="display:flex;align-items:center;gap:14px;min-width:0"><span class="avatar">${esc(name[0].toUpperCase())}</span><span style="min-width:0"><span style="display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span><span class="lbl">${x.url.startsWith('dslocal:') ? 'Local files' : x.signedIn ? 'Signed in' : 'Public site'}${x.status === 'running' ? ' · running' : x.status === 'cancelled' ? ' · stopped early' : ''}${x.hasReview ? ' · AI review' : ''}</span></span></span>
+    <span style="display:flex;align-items:center;gap:14px;min-width:0"><span class="avatar">${esc(name[0].toUpperCase())}</span><span style="min-width:0"><span style="display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span><span class="lbl">${x.kind === 'files' ? 'Images and PDFs' : x.url.startsWith('dslocal:') ? 'Local files' : x.signedIn ? 'Signed in' : 'Public site'}${x.status === 'running' ? ' · running' : x.status === 'cancelled' ? ' · stopped early' : ''}${x.hasReview ? ' · AI review' : ''}</span></span></span>
     <span>${plural(x.pages, 'page')}</span>
     <span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#e5484d"></span>${sm ? sm.open : '–'} open</span>
     <span class="disp" style="font-size:22px;color:${sm && sm.overall < 70 ? '#c76b00' : '#0a64f0'}">${sm ? sm.overall : '–'}</span>
@@ -158,13 +189,13 @@ function recentRow(x) {
 }
 
 async function startScan(opts) {
-  if (!opts.url && !opts.seeds) return toast('Paste a web address first.', true);
+  if (!opts.url && !opts.seeds && !opts.files) return toast('Paste a web address first.', true);
   let url = opts.url;
   if (url && !/^(https?|dslocal):\/\//i.test(url)) url = 'https://' + url;
   const limit = +($('#limit') ? $('#limit').value : S.settings.crawlLimit);
   await guard(async () => {
     const r = await window.ds.scan.start({ ...opts, url, limit: opts.limit || limit, devices: S.settings.devices });
-    S.running = r; S.log = ['Starting…'];
+    S.running = r; S.log = ['Starting…']; S.pct = 0; S.status = 'Starting…'; S.errs = 0;
     renderHome();
   });
 }
@@ -172,6 +203,10 @@ async function importAndScan(paths) {
   await guard(async () => {
     toast('Preparing files…');
     const r = await window.ds.local.import(paths);
+    if (r.kind === 'files') {
+      toast([r.images ? plural(r.images, 'image') : '', r.pdfs ? plural(r.pdfs, 'PDF') : ''].filter(Boolean).join(' and ') + ' ready to check');
+      return startScan({ files: r, label: r.label });
+    }
     toast(`${r.pages} pages found in ${r.label}`);
     await startScan({ url: r.entry, seeds: r.seeds, label: r.label, limit: Math.max(r.pages, 1) });
   });
@@ -184,6 +219,7 @@ async function openScan(site, id) {
   S.page = d.scan.pages[0] ? d.scan.pages[0].path : null;
   S.device = d.scan.devices.includes('desktop') ? 'desktop' : d.scan.devices[0];
   S.selected = null; S.cat = null; S.filter = 'open'; S.previews = {};
+  if (d.scan.kind === 'files') S.mode = 'shot';
   S.reviewPage = S.page;
   go('scan');
 }
@@ -207,13 +243,18 @@ function renderScan() {
       <button class="ghost" data-act="nav" data-to="settings" style="margin-top:8px">${svg('lock', 18)}Open Browser sign-ins</button></section>`;
     return;
   }
-  const pages = scan.pages.map(p => `<option value="${esc(p.path)}" ${p.path === S.page ? 'selected' : ''}>${esc(p.title ? p.title.slice(0, 50) + ' · ' : '')}${esc(p.path)}</option>`).join('');
-  const seg = scan.devices.map(d => `<button class="pill ${d === S.device ? 'on' : ''}" data-act="device" data-dev="${d}" aria-pressed="${d === S.device}">${svg(d, 16)}${S.info.devices[d].width}</button>`).join('');
-  view.innerHTML = header(esc(siteName(scan)), `${plural(scan.pages.length, 'page')} · ${plural(scan.devices.length, 'screen size')} · scanned ${fmt(scan.startedAt)}${scan.status === 'cancelled' ? ' · stopped early' : ''}${scan.errors.length ? ` · ${scan.errors.length} could not be scanned` : ''}`,
-    `<div class="seg" role="group" aria-label="Screen size">${seg}</div>
+  const isFile = scan.kind === 'files';
+  if (isFile) S.mode = 'shot';
+  const pages = scan.pages.map(p => `<option value="${esc(p.path)}" ${p.path === S.page ? 'selected' : ''}>${isFile ? esc(p.title) : esc(p.title ? p.title.slice(0, 50) + ' · ' : '') + esc(p.path)}</option>`).join('');
+  const nFiles = isFile ? (scan.files || []).length : 0;
+  const aiNote = isFile && scan.ai && scan.ai.note ? `<div class="inner" style="padding:12px 16px;display:flex;gap:10px;align-items:center;font-size:14px">${svg('review', 18)}<span style="flex:1">${esc(scan.ai.note)}</span>${!scan.ai.checked ? `<button class="pill sm" data-act="nav" data-to="settings">Settings</button>` : ''}</div>` : '';
+  const seg = isFile ? '' : scan.devices.map(d => `<button class="pill ${d === S.device ? 'on' : ''}" data-act="device" data-dev="${d}" aria-pressed="${d === S.device}">${svg(d, 16)}${S.info.devices[d].width}</button>`).join('');
+  view.innerHTML = header(esc(siteName(scan)), `${isFile ? `${plural(scan.pages.length, 'page')} from ${plural(nFiles, 'file')}${scan.ai && scan.ai.checked ? ` · AI checked ${scan.ai.checked}` : ''}` : `${plural(scan.pages.length, 'page')} · ${plural(scan.devices.length, 'screen size')}`} · scanned ${fmt(scan.startedAt)}${scan.status === 'cancelled' ? ' · stopped early' : ''}${scan.errors.length ? ` · ${scan.errors.length} could not be scanned` : ''}`,
+    `${seg ? `<div class="seg" role="group" aria-label="Screen size">${seg}</div>` : ''}
      <button class="ghost" data-act="nav" data-to="reports">${svg('down', 18)}Export</button>
      <button class="btn" data-act="nav" data-to="review">${svg('review', 18)}AI review</button>`) + `
   <div class="scores" id="scores"></div>
+  ${aiNote}
   <div class="row">
     <section class="card" style="flex:1 1 420px;padding:22px;display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
@@ -225,9 +266,9 @@ function renderScan() {
     </section>
     <section class="card viewer">
       <div class="bar-top">
-        <div class="seg"><button class="pill sm ${S.mode === 'live' ? 'on' : ''}" data-act="mode" data-mode="live">Live page</button><button class="pill sm ${S.mode === 'shot' ? 'on' : ''}" data-act="mode" data-mode="shot">Screenshot</button></div>
+        ${isFile ? '' : `<div class="seg"><button class="pill sm ${S.mode === 'live' ? 'on' : ''}" data-act="mode" data-mode="live">Live page</button><button class="pill sm ${S.mode === 'shot' ? 'on' : ''}" data-act="mode" data-mode="shot">Screenshot</button></div>`}
         <div class="addr" id="addr"></div>
-        <button class="icobtn" data-act="reloadLive" aria-label="Reload the live page">${svg('refresh', 18)}</button>
+        ${isFile ? '' : `<button class="icobtn" data-act="reloadLive" aria-label="Reload the live page">${svg('refresh', 18)}</button>`}
       </div>
       <div class="stage" id="stage"></div>
     </section>
@@ -248,10 +289,33 @@ function renderScanParts() {
   const list = visibleIssues();
   const page = currentPage();
   const errs = (S.data.scan.errors || []).filter(e => page && (e.url === page.url || e.url === page.finalUrl) && (e.device === S.device || e.device === 'all'));
-  const errBox = errs.length ? `<div class="err" style="font-size:13px"><b>This page wasn't fully checked at ${esc(S.info.devices[S.device] ? S.info.devices[S.device].label : S.device)}.</b><br>${errs.slice(0, 3).map(e => esc(e.error)).join('<br>')}</div>` : '';
-  $('#issues').innerHTML = errBox + (list.length ? list.map((i, k) => issueCard(i, k + 1)).join('') : `<div class="empty">${S.filter === 'open' ? (all.length ? 'No open mistakes left here at this screen size.' : 'No mistakes found on this page at this screen size. Try another page or screen size above.') : 'Nothing in this list.'}</div>`);
+  const errBox = errs.length ? `<div class="err" style="font-size:13px"><b>${S.data.scan.kind === 'files' ? "This file wasn't fully checked." : `This page wasn't fully checked at ${esc(S.info.devices[S.device] ? S.info.devices[S.device].label : S.device)}.`}</b><br>${errs.slice(0, 3).map(e => esc(e.error)).join('<br>')}</div>` : '';
+  const isFile = S.data.scan.kind === 'files';
+  $('#issues').innerHTML = errBox + (list.length ? list.map((i, k) => issueCard(i, k + 1)).join('') : `<div class="empty">${S.filter === 'open' ? (all.length ? (isFile ? 'No open mistakes left on this page.' : 'No open mistakes left here at this screen size.') : (isFile ? 'No mistakes found on this page.' : 'No mistakes found on this page at this screen size. Try another page or screen size above.')) : 'Nothing in this list.'}</div>`);
+}
+function fileIssueCard(i, n) {
+  const sel = S.selected === i.key;
+  return `<article class="inner issue ${sel ? 'sel' : ''} ${i.status}" data-act="select" data-key="${i.key}">
+  <div style="display:flex;gap:12px;align-items:flex-start">
+    <span class="num-badge" style="background:${COLORS[catOf(i.kind)]}">${n}</span>
+    <div style="min-width:0;flex:1">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center"><h3>${esc(i.title || kindLabel(i.kind))}</h3><span class="tag">${i.ai ? svg('review', 12) + ' Found by AI' : esc(i.where || 'File')}</span></div>
+      <p>${esc(i.detail)}</p>
+      <span class="lbl">${esc(i.ai ? (i.where || '') : kindLabel(i.kind))}${i.text ? ' · “' + esc(i.text.slice(0, 50)) + '”' : ''}</span>
+      ${sel ? `
+        ${i.advice ? `<div class="inner" style="background:var(--raised);padding:10px 12px;margin-top:10px"><span class="lbl">How to fix it</span><p style="margin:4px 0 0">${esc(i.advice)}</p>${i.source ? `<span class="lbl" style="display:block;margin-top:6px">${esc(i.source)}</span>` : ''}</div>` : ''}
+        ${i.aiFix ? `<div class="inner" style="background:var(--raised);padding:10px 12px;margin-top:10px"><span class="lbl" style="display:flex;gap:6px;align-items:center">${svg('review', 14)}AI fix · ${esc(i.aiFix.source || '')}</span><p style="margin:4px 0 0">${esc(i.aiFix.explanation || '')}</p></div>` : ''}
+        <div class="tools">
+          ${i.status !== 'resolved' ? `<button class="pill sm" data-act="status" data-st="resolved" data-key="${i.key}">${svg('check', 16)}Resolve</button>` : ''}
+          ${i.status !== 'ignored' ? `<button class="pill sm" data-act="status" data-st="ignored" data-key="${i.key}">${svg('x', 16)}Ignore</button>` : ''}
+          ${i.status !== 'open' ? `<button class="pill sm" data-act="status" data-st="open" data-key="${i.key}">Reopen</button>` : ''}
+          <button class="pill sm" data-act="askAI" data-key="${i.key}" ${S.fixBusy === i.key ? 'disabled' : ''}>${S.fixBusy === i.key ? '<span class="spin"></span>Asking…' : svg('review', 16) + (i.advice ? 'Ask AI for more' : 'Ask AI how to fix')}</button>
+        </div>` : ''}
+    </div>
+  </div></article>`;
 }
 function issueCard(i, n) {
+  if (S.data.scan.kind === 'files') return fileIssueCard(i, n);
   const sel = S.selected === i.key;
   const css = fixCss(i, S.device);
   const pv = !!S.previews[i.key];
@@ -290,7 +354,8 @@ function setupViewer() {
   const stage = $('#stage'); if (!stage) return;
   const page = currentPage();
   if (!page) { stage.innerHTML = '<div class="empty">This scan has no pages.</div>'; return; }
-  $('#addr').innerHTML = `${svg('lock', 14)}&nbsp;${esc(page.finalUrl || page.url)}`;
+  const isFile = S.data.scan.kind === 'files';
+  $('#addr').innerHTML = isFile ? `${svg('folder', 14)}&nbsp;${esc(page.title)}${page.natural ? ` · ${page.natural.width} × ${page.natural.height} px` : page.pt ? ` · ${Math.round(page.pt.width * 25.4 / 72)} × ${Math.round(page.pt.height * 25.4 / 72)} mm` : ''}` : `${svg('lock', 14)}&nbsp;${esc(page.finalUrl || page.url)}`;
   wv = null; wvReady = false;
   const D = S.info.devices[S.device];
   if (S.mode === 'shot') {
@@ -299,7 +364,8 @@ function setupViewer() {
     if (!shot) { stage.innerHTML = '<div class="empty">No screenshot for this screen size.</div>'; return; }
     const W = stage.clientWidth - 24;
     const w = Math.min(W, S.device === 'desktop' ? W : D.width);
-    stage.innerHTML = `<div class="shotwrap"><div class="shotbox" id="shotbox" style="width:${w}px;margin-top:12px"><img src="ds://sites/${esc(S.current.site)}/scans/${esc(S.current.id)}/${esc(shot)}" alt="Screenshot of ${esc(page.path)} at ${D.width}px"></div></div>`;
+    const fw = isFile && size ? Math.min(W, size.width, Math.round(size.width * Math.max(560, stage.clientHeight - 40) / size.height) || W) : w;
+    stage.innerHTML = `<div class="shotwrap"><div class="shotbox" id="shotbox" style="width:${isFile ? fw : w}px;margin-top:12px"><img src="ds://sites/${esc(S.current.site)}/scans/${esc(S.current.id)}/${esc(shot)}" alt="${isFile ? 'Picture of ' + esc(page.title) : `Screenshot of ${esc(page.path)} at ${D.width}px`}"></div></div>`;
     drawShotMarks(size);
     return;
   }
@@ -550,9 +616,11 @@ function renderSettings() {
   <div class="row">
     <section class="card" id="set-scan" style="flex:1 1 420px;display:flex;flex-direction:column;gap:18px">
       <h2 class="h">Scan defaults</h2>
-      <div><span class="lbl">Screen sizes</span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${Object.entries(S.info.devices).map(([k, d]) => `<button class="pill ${s.devices.includes(k) ? 'on' : ''}" data-act="toggleDevice" data-dev="${k}" aria-pressed="${s.devices.includes(k)}">${svg(k, 16)}${esc(d.label)} ${d.width}</button>`).join('')}</div></div>
+      <div><span class="lbl">Screen sizes</span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${Object.entries(S.info.devices).filter(([, d]) => !d.file).map(([k, d]) => `<button class="pill ${s.devices.includes(k) ? 'on' : ''}" data-act="toggleDevice" data-dev="${k}" aria-pressed="${s.devices.includes(k)}">${svg(k, 16)}${esc(d.label)} ${d.width}</button>`).join('')}</div></div>
       <div><label class="lbl" for="crawl">Pages to crawl on the same site</label><input id="crawl" class="field" type="number" min="1" max="500" value="${s.crawlLimit}" style="width:120px"></div>
       <div><span class="lbl">Full-page screenshots</span><div style="display:flex;gap:8px;margin-top:6px"><button class="pill ${s.fullPage ? 'on' : ''}" data-act="fullPage" data-v="1">On</button><button class="pill ${!s.fullPage ? 'on' : ''}" data-act="fullPage" data-v="0">Off</button></div></div>
+      ${switchRow('aiFileCheck', 'AI design check for images and PDFs', 'Claude also looks for alignment, spacing, hierarchy and typo mistakes. Uses your AI provider; about 2–4 US cents per page with Sonnet.')}
+      <div><label class="lbl" for="aipages">Pages the AI checks per scan</label><input id="aipages" class="field" type="number" min="1" max="200" value="${s.aiFilePages}" style="width:120px"></div>
     </section>
     <section class="card" style="flex:1 1 420px;display:flex;flex-direction:column;gap:14px">
       <h2 class="h">Browser sign-ins</h2>
@@ -567,6 +635,7 @@ function renderSettings() {
   $$('[data-setting]').forEach(inp => inp.addEventListener('change', () => { const [grp, key] = inp.dataset.setting.split('.'); saveSettings({ [grp]: { ...S.settings[grp], [key]: inp.value.trim() } }); }));
   $$('[data-model]').forEach(inp => inp.addEventListener('change', () => saveSettings({ models: { ...S.settings.models, [inp.dataset.model]: inp.value.trim() } })));
   $('#crawl').addEventListener('change', e => saveSettings({ crawlLimit: +e.target.value }));
+  $('#aipages').addEventListener('change', e => saveSettings({ aiFilePages: Math.max(1, Math.min(200, +e.target.value || 20)) }));
   $('#signform').addEventListener('submit', async e => {
     e.preventDefault();
     const u = $('#signurl').value.trim(); if (!u) return;
@@ -688,6 +757,13 @@ const actions = {
   },
   pickFiles: async () => { const paths = await window.ds.local.pick(); if (paths && paths.length) importAndScan(paths); },
   cancelScan: () => S.running && window.ds.scan.cancel(S.running.id),
+  toggleLog: () => {
+    S.showLog = !S.showLog;
+    const lg = $('#log'), b = document.querySelector('[data-act=toggleLog]');
+    if (!lg || !b) return renderHome();
+    lg.hidden = !S.showLog; b.setAttribute('aria-expanded', S.showLog); updateProgress();
+    if (S.showLog) lg.scrollTop = lg.scrollHeight;
+  },
   openScan: el => guard(() => openScan(el.dataset.site, el.dataset.id)),
   device: el => { S.device = el.dataset.dev; S.selected = null; S.previews = {}; renderScan(); },
   mode: el => { S.mode = el.dataset.mode; S.previews = {}; renderScan(); },
@@ -807,9 +883,13 @@ window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz
   });
   window.ds.scan.onProgress(p => {
     if (!S.running || p.scanId !== S.running.id) return;
-    S.log.push(p.msg);
-    if (p.failed) { S.running = null; toast(p.msg, true); note(p.msg, 'bad'); }
-    if (S.screen === 'home') renderHome();
+    if (p.pct != null) S.pct = p.pct;
+    if (p.msg) {
+      S.log.push(p.msg);
+      if (p.error) S.errs = (S.errs || 0) + 1; else S.status = p.msg;
+    }
+    if (p.failed) { S.running = null; toast(p.msg, true); note(p.msg, 'bad'); if (S.screen === 'home') renderHome(); return; }
+    updateProgress();
   });
   window.ds.scan.onDone(async p => {
     S.running = null;

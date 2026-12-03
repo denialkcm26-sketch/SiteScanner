@@ -11,6 +11,7 @@ const local = require('./local');
 const updater = require('./updater');
 const storage = require('./storage');
 const { Scan, openSignIn, clearSessions, PARTITION } = require('./scanner');
+const { FileScan } = require('./files');
 const { applyDecisions, score } = require('./issues');
 const { DEVICES, KINDS, CATEGORIES, PROVIDERS } = require('./defaults');
 
@@ -96,7 +97,7 @@ handle('app:info', () => ({ devices: DEVICES, kinds: KINDS, categories: CATEGORI
 
 // ---------- scans ----------
 handle('scan:start', opts => {
-  const s = new Scan(opts);
+  const s = opts && opts.files ? new FileScan(opts) : new Scan(opts);
   running.set(s.id, s);
   s.on('progress', p => { if (win && !win.isDestroyed()) win.webContents.send('scan:progress', p); });
   s.run()
@@ -117,8 +118,13 @@ handle('scan:start', opts => {
 });
 handle('local:pick', async () => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Choose web files to scan',
-    filters: [{ name: 'Web files', extensions: ['zip', 'html', 'htm'] }],
+    title: 'Choose a website, images or PDFs to scan',
+    filters: [
+      { name: 'Websites, images and PDFs', extensions: ['zip', 'html', 'htm', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg', 'pdf'] },
+      { name: 'Websites (.zip, .html)', extensions: ['zip', 'html', 'htm'] },
+      { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg'] },
+      { name: 'PDFs', extensions: ['pdf'] }
+    ],
     properties: ['openFile', 'multiSelections', ...(process.platform === 'darwin' ? ['openDirectory'] : [])]
   });
   return r.canceled ? null : r.filePaths;
@@ -183,13 +189,14 @@ handle('kb:preview', id => knowledge.text(id).slice(0, 4000));
 // ---------- settings ----------
 handle('settings:get', () => ({ settings: store.getSettings(), secrets: secrets.describe() }));
 handle('settings:save', patch => {
-  const ok = ['provider', 'models', 'bedrock', 'vertex', 'foundry', 'crawlLimit', 'devices', 'fullPage', 'openAtLogin', 'notifyOnFinish', 'startScreen', 'theme', 'autoUpdate'];
+  const ok = ['provider', 'models', 'bedrock', 'vertex', 'foundry', 'crawlLimit', 'devices', 'fullPage', 'openAtLogin', 'notifyOnFinish', 'startScreen', 'theme', 'autoUpdate', 'aiFileCheck', 'aiFilePages'];
   const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => ok.includes(k)));
   if (clean.provider && !PROVIDERS[clean.provider]) delete clean.provider;
   if (clean.crawlLimit) clean.crawlLimit = Math.max(1, Math.min(500, parseInt(clean.crawlLimit, 10) || 20));
+  if ('aiFilePages' in clean) clean.aiFilePages = Math.max(1, Math.min(200, parseInt(clean.aiFilePages, 10) || 20));
   if ('theme' in clean) { if (!['light', 'dark', 'system'].includes(clean.theme)) delete clean.theme; else nativeTheme.themeSource = clean.theme; }
   if ('startScreen' in clean && !['home', 'last'].includes(clean.startScreen)) delete clean.startScreen;
-  for (const k of ['openAtLogin', 'notifyOnFinish', 'autoUpdate', 'fullPage']) if (k in clean) clean[k] = !!clean[k];
+  for (const k of ['openAtLogin', 'notifyOnFinish', 'autoUpdate', 'fullPage', 'aiFileCheck']) if (k in clean) clean[k] = !!clean[k];
   if ('openAtLogin' in clean) app.setLoginItemSettings({ openAtLogin: clean.openAtLogin });
   return store.saveSettings(clean);
 });

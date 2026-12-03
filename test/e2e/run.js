@@ -30,13 +30,16 @@ module.exports = async function run({ Scan, local, store, applyDecisions, score 
 
   async function scan(opts, label) {
     const started = Date.now();
-    const s = new Scan(opts);
-    s.on('progress', p => console.log(`  [${label}] ${p.msg}`));
+    const s = opts.files ? new (require('../../src/main/files').FileScan)(opts) : new Scan(opts);
+    const pcts = [];
+    s.on('progress', p => { if (p.pct != null) pcts.push(p.pct); if (p.msg) console.log(`  [${label}] ${p.pct != null ? p.pct + '% ' : ''}${p.msg}`); });
     const result = await Promise.race([s.run(), new Promise((_, rej) => setTimeout(() => rej(new Error('scan did not finish within 6 minutes')), 360000))]);
     const issues = applyDecisions(result.issues, {});
     const sum = score(issues, result.pages);
     const kinds = [...new Set(issues.map(i => i.kind))].sort();
     console.log(`  [${label}] ${result.pages.length} pages, ${issues.length} issues in ${Math.round((Date.now() - started) / 1000)}s: ${kinds.join(', ')}`);
+    const monotonic = pcts.every((v, i) => i === 0 || v >= pcts[i - 1]);
+    check(pcts.length > 2 && monotonic && pcts[pcts.length - 1] === 100, `[${label}] progress went up to 100% (${pcts.length} updates${monotonic ? '' : ', went backwards'})`);
     return { result, issues, kinds, sum };
   }
 
@@ -63,6 +66,26 @@ module.exports = async function run({ Scan, local, store, applyDecisions, score 
     const b = await scan({ url: imp.entry, seeds: imp.seeds, label: imp.label, limit: imp.pages, devices: ['desktop', 'phone'] }, 'zip');
     check(b.result.pages.length === 2, `scanned both pages from the zip (got ${b.result.pages.length})`);
     check(b.kinds.includes('contrast') && b.kinds.includes('broken-link'), 'zip scan found contrast and the broken link');
+
+    // 4. images and PDFs
+    const FILES = path.join(__dirname, '..', 'fixtures', 'files');
+    const fimp = local.importFiles([path.join(FILES, 'post.png'), path.join(FILES, 'brochure.pdf')]);
+    check(fimp.kind === 'files' && fimp.images === 1 && fimp.pdfs === 1, `design files imported (${JSON.stringify({ kind: fimp.kind, images: fimp.images, pdfs: fimp.pdfs })})`);
+    const f = await scan({ files: fimp, label: fimp.label }, 'files');
+    check(f.result.status === 'done', 'design file scan finished');
+    check(f.result.pages.length === 3, `checked the image and both PDF pages (got ${f.result.pages.length}; errors ${JSON.stringify(f.result.errors).slice(0, 400)})`);
+    check(f.result.pages.every(p => fs.statSync(path.join(store.scanDir(f.result.site, f.result.id), p.shots.file)).size > 2000), 'every page has a picture');
+    const on = (pg, k) => f.issues.some(i => i.page === pg && i.kind === k);
+    check(on('/post.png', 'edge'), 'image: content close to the edge');
+    check(on('/post.png', 'low-res'), 'image: low resolution');
+    check(on('/brochure.pdf#page-1', 'contrast'), 'PDF: low-contrast text');
+    check(on('/brochure.pdf#page-1', 'tiny-text'), 'PDF: tiny text');
+    check(on('/brochure.pdf#page-1', 'edge'), 'PDF: text against the page edge');
+    check(on('/brochure.pdf#page-1', 'low-res'), 'PDF: low-resolution image');
+    check(on('/brochure.pdf#page-2', 'page-size'), 'PDF: page size differs');
+    check(!f.issues.some(i => i.kind === 'contrast' && /Spring trails/.test(i.text || '')), 'PDF: dark headline not flagged for contrast');
+    check(f.result.ai && typeof f.result.ai.note === 'string' && f.result.ai.note.length > 0, `AI check explained itself: ${f.result.ai && f.result.ai.note}`);
+    console.log('  [files] ' + f.issues.map(i => `${i.page} ${i.kind}: ${i.detail}`).join('\n  [files] '));
 
     // optional: real sites given by the person running the test (comma separated), reported but not pass/fail
     for (const u of (process.env.SITESCANNER_E2E_SITES || '').split(',').map(x => x.trim()).filter(Boolean)) {

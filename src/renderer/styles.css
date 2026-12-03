@@ -77,7 +77,19 @@ label.lbl { display: block; margin-bottom: 6px; }
 .drop { position: relative; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; max-width: 740px; padding: 14px 18px; border: 1.5px dashed #c9cfd8; border-radius: 20px; background: rgba(246,247,249,.7); }
 .drop.over { border-color: #0a64f0; background: #eef4ff; }
 .drop .up { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #eaf1ff; color: #0a64f0; box-shadow: 0 6px 18px rgba(10,100,240,.18); flex: none; }
-.progress { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; max-width: 740px; }
+.progress { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; max-width: 740px; }
+.ppct { font-size: 22px; color: #0a64f0; font-variant-numeric: tabular-nums; min-width: 3.2ch; text-align: right; }
+.pbar { height: 10px; border-radius: 999px; background: #0a64f01f; overflow: hidden; }
+.pbar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #0a64f0, #4d8ff7); transition: width .45s cubic-bezier(.2,.7,.3,1); position: relative; overflow: hidden; }
+.pbar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffff59, transparent); transform: translateX(-100%); animation: pshine 1.6s ease-in-out infinite; }
+@keyframes pshine { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .pbar i { transition: none; } .pbar i::after { animation: none; } }
+.disclose { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 2px; font: 500 13px Inter, system-ui, sans-serif; color: var(--mut, #5f6670); cursor: pointer; border-radius: 8px; }
+.disclose:hover { color: var(--ink, #111316); }
+.disclose:focus-visible { outline: 2px solid #0a64f0; outline-offset: 2px; }
+.disclose svg { transition: transform .2s; }
+.disclose[aria-expanded="true"] svg { transform: rotate(90deg); }
+.log[hidden] { display: none; }
 .log { max-height: 160px; overflow: auto; font: 12px ui-monospace, Menlo, monospace; color: #5f6670; background: #f6f7f9; border-radius: 14px; padding: 10px 14px; }
 .recent { display: grid; grid-template-columns: minmax(0,2.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.2fr) 90px; align-items: center; gap: 16px; padding: 12px 16px; text-align: left; width: 100%; cursor: pointer; }
 .recent:hover { border-color: #c7ccd4; }

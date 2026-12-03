@@ -49,10 +49,24 @@ class Scan extends EventEmitter {
     this.id = new Date().toISOString().replace(/[:.]/g, '-');
     this.dir = store.scanDir(this.site, this.id);
     this.signedIn = (settings.signins || []).includes(new URL(this.url).hostname);
+    // progress: units of work are page × screen size; the total grows as the crawl finds pages (up to the limit)
+    this.unitsDone = 0; this.sub = 0; this.seen = null; this.phase = 'pages'; this.pctLast = 0;
   }
 
   cancel() { this.cancelled = true; }
-  log(msg, extra) { this.emit('progress', { scanId: this.id, site: this.site, msg, ...extra }); }
+  pct() {
+    let v;
+    if (this.phase === 'done') v = 100;
+    else if (this.phase === 'links') v = 95;
+    else {
+      const pages = Math.max(1, Math.min(this.limit, this.seen ? this.seen.size : 1));
+      v = Math.min(93, (this.unitsDone + this.sub) / (pages * Math.max(1, this.devices.length)) * 93);
+    }
+    this.pctLast = Math.max(this.pctLast, Math.round(v));
+    return this.pctLast;
+  }
+  tick() { this.emit('progress', { scanId: this.id, site: this.site, pct: this.pct() }); }
+  log(msg, extra) { this.emit('progress', { scanId: this.id, site: this.site, msg, pct: this.pct(), ...extra }); }
 
   async run() {
     fs.mkdirSync(path.join(this.dir, 'shots'), { recursive: true });
@@ -95,6 +109,7 @@ class Scan extends EventEmitter {
 
     const start = new URL(this.url);
     const queue = [this.url, ...this.seeds.filter(u => u !== this.url)], seen = new Set(queue);
+    this.seen = seen;
     const allLinks = []; // { page, link }
     try {
       while (queue.length && scan.pages.length < this.limit && !this.cancelled) {
@@ -102,8 +117,10 @@ class Scan extends EventEmitter {
         const idx = scan.pages.length + 1;
         const page = { url, path: pagePath(url), title: '', status: null, shots: {}, sizes: {}, outline: null };
         const findings = [];
-        for (const dev of this.devices) {
+        const pageStart = this.unitsDone;
+        for (const [di, dev] of this.devices.entries()) {
           if (this.cancelled) break;
+          this.unitsDone = pageStart + di; this.sub = 0;
           this.log(`Page ${idx} of up to ${this.limit} · ${DEVICES[dev].label} · ${page.path}`, { page: idx, device: dev });
           try {
             const r = await withTimeout(this.scanOne(url, dev, `${String(idx).padStart(3, '0')}-${dev}.png`), 180000, 'Checking this page took more than 3 minutes, so it was skipped.');
@@ -138,13 +155,15 @@ class Scan extends EventEmitter {
             scan.errors.push({ url, device: dev, error: String(e.message || e) });
             this.log(`Could not scan ${page.path} at ${DEVICES[dev].label}: ${e.message || e}`, { error: true });
           }
+          this.unitsDone = pageStart + di + 1; this.sub = 0; this.tick();
         }
+        this.unitsDone = pageStart + this.devices.length; this.sub = 0;
         if (page.skip) continue;
         scan.pages.push(page);
         scan.issues.push(...mergeFindings(page.path, findings));
         store.saveScan(scan);
       }
-      if (!this.cancelled) await this.checkLinks(scan, allLinks);
+      if (!this.cancelled) { this.phase = 'links'; await this.checkLinks(scan, allLinks); }
     } finally {
       try { dbg.detach(); } catch (e) { }
       this.win.destroy();
@@ -152,6 +171,7 @@ class Scan extends EventEmitter {
     scan.status = this.cancelled ? 'cancelled' : 'done';
     scan.finishedAt = new Date().toISOString();
     store.saveScan(scan);
+    this.phase = 'done';
     this.log(this.cancelled ? 'Scan stopped.' : `Done: ${scan.pages.length} pages, ${scan.issues.length} mistakes found.`, { done: true });
     return scan;
   }
@@ -188,6 +208,7 @@ class Scan extends EventEmitter {
     await this.cdp('Emulation.setTouchEmulationEnabled', { enabled: d.mobile, maxTouchPoints: d.mobile ? 5 : 1 });
     wc.setUserAgent(d.ua || session.fromPartition(PARTITION).getUserAgent().replace(/\s(Electron|SiteScanner|sitescanner)\/\S+/g, ''));
     const { status, finalUrl } = await this.load(url);
+    this.sub = 0.3; this.tick();
     const js = (code, ms = 30000) => withTimeout(wc.executeJavaScript(code, true), ms, 'The page stopped responding while it was being checked.');
     await js(CHECKS);
 
@@ -199,10 +220,12 @@ class Scan extends EventEmitter {
       await js(`window.scrollTo(0, ${y})`);
       await sleep(450);
       findings.push(...await js(`DSScan.screen(${JSON.stringify(dev)})`));
+      this.sub = 0.3 + 0.4 * Math.min(1, (y + step) / total); this.tick();
     }
     await js('window.scrollTo(0, 0)');
     await sleep(500);
     findings.push(...await js(`DSScan.statics(${JSON.stringify(dev)})`, 90000));
+    this.sub = 0.85; this.tick();
     const engineErrors = await js('DSScan.errors()').catch(() => []);
     if (engineErrors.length) this.log(`Some checks failed on ${url} (${dev}): ${engineErrors.slice(0, 3).join('; ')}`, { error: true });
     const links = await js('DSScan.links()');

@@ -9,6 +9,11 @@ const store = require('./store');
 const MAX_FILES = 20000;
 const MAX_BYTES = 500 * 1024 * 1024;
 const HTML = /\.html?$/i;
+// Design files checked as they are: images and PDFs.
+const IMAGE = /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i;
+const PDF = /\.pdf$/i;
+const DESIGN = /\.(png|jpe?g|webp|gif|avif|bmp|svg|pdf)$/i;
+const UNSUPPORTED = /\.(tiff?|heic|heif|psd|ai|sketch|fig|xd|eps|raw)$/i;
 
 const localRoot = () => store.p('local');
 
@@ -56,9 +61,13 @@ function siteRoot(dir) {
   return cur;
 }
 
-// paths: files the user chose or dropped (.zip, .html, .htm, or a folder).
+// paths: files the user chose or dropped (.zip, .html, .htm, images, PDFs, or a folder).
 function importFiles(paths) {
   if (!paths || !paths.length) throw new Error('No files chosen.');
+  const bad = paths.filter(p => UNSUPPORTED.test(p));
+  if (bad.length) throw new Error(`${path.basename(bad[0])} can't be opened here. Export it as PNG, JPEG or PDF and drop that instead.`);
+  // only images and PDFs: check them as design files
+  if (paths.every(p => DESIGN.test(p) && fs.statSync(p).isFile())) return importDesignFiles(paths);
   const first = path.basename(paths[0]);
   const label = paths.length === 1 ? first : `${first} + ${paths.length - 1} more`;
   const id = newId(first);
@@ -72,7 +81,8 @@ function importFiles(paths) {
       fs.copyFileSync(p, path.join(dest, path.basename(p)));
       // bring along files the page links to with relative paths (styles, scripts, images) from the same folder
       copyNeighbours(p, dest);
-    } else throw new Error(`${path.basename(p)} is not a .zip or .html file.`);
+    } else if (DESIGN.test(p)) fs.copyFileSync(p, path.join(dest, path.basename(p)));
+    else throw new Error(`${path.basename(p)} can't be scanned. Drop a website (.zip or .html), images (PNG, JPEG, WebP, GIF, SVG) or PDFs.`);
   }
   // if everything sits in one top folder, lift it up so root-relative links (/css/site.css) resolve
   const rootDir = siteRoot(dest);
@@ -84,12 +94,39 @@ function importFiles(paths) {
   }
   const files = walk(dest);
   const pages = files.filter(f => HTML.test(f));
-  if (!pages.length) throw new Error('No .html pages were found in those files.');
+  if (!pages.length) {
+    // a zip or folder of images and PDFs, with no web pages in it
+    const design = files.filter(f => DESIGN.test(f));
+    if (design.length) return designResult(id, label, dest, design);
+    throw new Error('No web pages, images or PDFs were found in those files.');
+  }
   pages.sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
   const entry = pages.find(f => /^index\.html?$/i.test(f)) || pages[0];
   const toUrl = f => `dslocal://${id}/${f.split('/').map(encodeURIComponent).join('/')}`;
   // every page is handed to the crawler, so pages nothing links to are scanned too
   return { id, label, entry: toUrl(entry), seeds: pages.filter(f => f !== entry).map(toUrl), pages: pages.length, files: files.length };
+}
+
+function importDesignFiles(paths) {
+  const first = path.basename(paths[0]);
+  const label = paths.length === 1 ? first : `${first} + ${paths.length - 1} more`;
+  const id = newId(first);
+  const dest = path.join(localRoot(), id);
+  fs.mkdirSync(dest, { recursive: true });
+  const names = [];
+  for (const p of paths) {
+    let name = path.basename(p), k = 2;
+    while (names.includes(name)) name = path.basename(p, path.extname(p)) + `-${k++}` + path.extname(p);
+    fs.copyFileSync(p, path.join(dest, name));
+    names.push(name);
+  }
+  return designResult(id, label, dest, names);
+}
+
+function designResult(id, label, dest, rels) {
+  rels = rels.filter(f => DESIGN.test(f)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).slice(0, 300);
+  const files = rels.map(rel => ({ rel, type: PDF.test(rel) ? 'pdf' : 'image', bytes: fs.statSync(path.join(dest, rel)).size }));
+  return { kind: 'files', id, label, entry: `dslocal://${id}/`, files, pages: files.length, images: files.filter(f => f.type === 'image').length, pdfs: files.filter(f => f.type === 'pdf').length };
 }
 
 function copyNeighbours(htmlPath, dest) {
@@ -120,4 +157,4 @@ function resolve(url) {
   return fs.existsSync(full) ? full : null;
 }
 
-module.exports = { importFiles, resolve, extractZip };
+module.exports = { importFiles, resolve, extractZip, IMAGE, PDF, DESIGN };

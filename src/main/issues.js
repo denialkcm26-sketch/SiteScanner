@@ -12,6 +12,7 @@ function mergeFindings(pagePath, findings) {
     let it = map.get(key);
     if (!it) {
       it = { key, page: pagePath, kind: f.kind, sel: f.sel, gsel: f.gsel, text: f.text, where: f.where, detail: f.detail, css: f.css || null, fix: f.fix || (f.css ? 'css' : null), attr: f.attr, value: f.value, devices: [], perDevice: {} };
+      for (const k of ['title', 'advice', 'source', 'ai']) if (f[k] != null) it[k] = f[k];
       map.set(key, it);
     }
     if (!it.devices.includes(f.device)) it.devices.push(f.device);
