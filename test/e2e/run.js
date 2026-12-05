@@ -11,10 +11,20 @@ const path = require('path');
 const SITE = path.join(__dirname, '..', 'fixtures', 'site');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.png': 'image/png' };
 
+// errors nobody caught, such as an unread response body failing to decode after the scan moved on
+const stray = [];
+process.on('uncaughtException', e => stray.push(String(e && e.message || e)));
+
 function serve() {
   return new Promise(resolve => {
     const srv = http.createServer((req, res) => {
       const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      // a server that refuses HEAD and then sends a body that claims gzip but is not: the link check must not crash on it
+      if (p === '/brochure.pdf') {
+        if (req.method === 'HEAD') { res.writeHead(405); return res.end(); }
+        res.writeHead(200, { 'content-type': 'application/pdf', 'content-encoding': 'gzip' });
+        return res.end(Buffer.from('this is not gzip at all, '.repeat(400)));
+      }
       const file = path.join(SITE, p === '/' ? 'index.html' : p);
       if (!file.startsWith(SITE) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404, { 'content-type': 'text/html' }); return res.end('<h1>Not found</h1>'); }
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
@@ -52,6 +62,8 @@ module.exports = async function run({ Scan, local, store, applyDecisions, score 
     check(a.result.pages.length === 2, `crawled both pages (got ${a.result.pages.length})`);
     for (const k of ['contrast', 'hero-lines', 'tap-target', 'broken-image', 'broken-link', 'empty-box', 'tiny-text']) check(a.kinds.includes(k), `found ${k}`);
     check(!a.issues.some(i => /closed menu/i.test(i.text || '')), 'skipped the hidden menu');
+    await new Promise(r => setTimeout(r, 1500));
+    check(stray.length === 0, `no stray network errors after the link check${stray.length ? ': ' + stray[0] : ''}`);
     const shots = a.result.pages.flatMap(p => Object.values(p.shots));
     check(shots.length === 6, `6 screenshots (got ${shots.length})`);
     check(shots.every(s => fs.statSync(path.join(store.scanDir(a.result.site, a.result.id), s)).size > 3000), 'screenshots are real images');

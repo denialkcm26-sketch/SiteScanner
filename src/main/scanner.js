@@ -307,13 +307,17 @@ class Scan extends EventEmitter {
       while (i < urls.length && !this.cancelled) {
         const u = urls[i++];
         if (known.has(u) && known.get(u)) { result.set(u, known.get(u)); continue; }
+        // Only the status matters. Every body is closed straight away: an unread body that fails to decode later
+        // (net::ERR_CONTENT_DECODING_FAILED) would otherwise surface as an uncaught error in the main process.
+        const close = r => { try { if (r && r.body) r.body.cancel().catch(() => {}); } catch {} };
+        const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
         try {
-          const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
           let res = await ses.fetch(u, { method: 'HEAD', redirect: 'follow', signal: ctl.signal });
-          if (res.status === 405 || res.status === 501) res = await ses.fetch(u, { method: 'GET', redirect: 'follow', signal: ctl.signal });
-          clearTimeout(t);
+          close(res);
+          if (res.status === 405 || res.status === 501) { res = await ses.fetch(u, { method: 'GET', redirect: 'follow', signal: ctl.signal, headers: { 'Accept-Encoding': 'identity' } }); close(res); }
           result.set(u, res.status);
         } catch (e) { result.set(u, 0); }
+        finally { clearTimeout(t); }
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));

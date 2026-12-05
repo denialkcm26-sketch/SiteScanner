@@ -79,6 +79,16 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
 }
 
+// A network error from a request nobody is waiting on any more (a link check, a source download) must never
+// stop the app with an error dialog: log it and carry on. Anything else still shows the usual message.
+process.on('uncaughtException', err => {
+  const msg = String(err && (err.stack || err.message) || err);
+  if (/net::ERR_|SimpleURLLoader|AbortError|The operation was aborted/.test(msg)) { console.warn('[network]', msg.split('\n')[0]); return; }
+  console.error(err);
+  try { dialog.showErrorBox('Argus ran into a problem', msg); } catch {}
+});
+process.on('unhandledRejection', err => { console.warn('[unhandled]', String(err && (err.message || err))); });
+
 app.whenReady().then(() => {
   if (RENAMING) return;
   // Present a plain Chrome browser to websites. The default user agent includes "Electron" and the app
